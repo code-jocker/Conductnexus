@@ -931,6 +931,18 @@ export async function processMessageQueue(limit = 20): Promise<{ processed: numb
           sent++
           if (msg.incidentId) await Incident.updateOne({ _id: msg.incidentId }, { $set: { parentNotificationStatus: 'sent' } })
           if (msg.letterId) await Letter.updateOne({ _id: msg.letterId }, { $set: { deliveryStatus: 'sent' } })
+        } else if (msg.channel === 'whatsapp' && /gateway returned 429|gateway rate limited/i.test(result.error ?? '')) {
+          // A provider throttle is back-pressure, not a message failure. Keep
+          // the message queued and preserve its attempt count until cooldown ends.
+          msg.status = 'queued'
+          msg.lastError = result.error
+          msg.nextAttemptAt = new Date(Math.max(Date.now() + 1_000, gatewayCooldownUntil))
+          msg.leaseUntil = undefined
+          await msg.save()
+          workerBlockedReason = result.error ?? 'WhatsApp gateway rate limited'
+          workerBlockedAt = new Date()
+          logger.warn({ messageId: msg._id, retryAt: msg.nextAttemptAt }, 'WhatsApp delivery deferred by gateway rate limit')
+          break
         } else {
           const permanent = isPermanentDeliveryError(result.error)
           msg.attempts += 1
