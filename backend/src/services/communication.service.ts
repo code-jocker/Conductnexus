@@ -268,8 +268,21 @@ let gatewayError: string | null = null
 let gatewaySnapshotAt: number | null = null
 const GATEWAY_STATUS_CACHE_TTL_MS = 2_000
 let gatewaySnapshotPromise: Promise<GatewaySnapshot | null> | null = null
+let gatewayCooldownUntil = 0
+let gatewayCooldownMessage = ''
+
+function retryAfterMs(value: string | null): number {
+  if (!value) return 60_000
+  const seconds = Number(value)
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(Math.max(seconds * 1_000, 1_000), 15 * 60_000)
+  const date = Date.parse(value)
+  return Number.isFinite(date) ? Math.min(Math.max(date - Date.now(), 1_000), 15 * 60_000) : 60_000
+}
 
 async function gatewayRequest<T>(pathname: string, init: RequestInit = {}): Promise<T> {
+  if (Date.now() < gatewayCooldownUntil) {
+    throw new Error(`WhatsApp gateway rate limited; retry in ${Math.ceil((gatewayCooldownUntil - Date.now()) / 1000)}s`)
+  }
   const base = env.WHATSAPP_GATEWAY_URL.replace(/\/+$/, '')
   const response = await fetch(`${base}${pathname}`, {
     ...init,
@@ -278,9 +291,16 @@ async function gatewayRequest<T>(pathname: string, init: RequestInit = {}): Prom
   })
   const payload = (await response.json().catch(() => null)) as (T & { ok?: boolean; error?: string }) | null
   if (!response.ok || payload?.ok === false) {
-    // Treat 429 as back-pressure; automatic retries amplify the overload.
-    const retryAfter = response.headers.get('retry-after')
-    const suffix = response.status === 429 && retryAfter ? ` (retry after ${retryAfter}s)` : ''
+    const retryHeader = response.headers.get('retry-after')
+    if (response.status === 429) {
+      const waitMs = retryAfterMs(retryHeader)
+      gatewayCooldownUntil = Date.now() + waitMs
+      gatewayCooldownMessage = `WhatsApp gateway returned 429; retry after ${Math.ceil(waitMs / 1000)}s`
+      gatewayError = gatewayCooldownMessage
+      gatewaySnapshotAt = Date.now()
+      logger.warn({ pathname, retryAfterSeconds: Math.ceil(waitMs / 1000) }, 'WhatsApp gateway rate limited; applying cooldown')
+    }
+    const suffix = response.status === 429 && retryHeader ? ` (retry after ${retryHeader})` : ''
     throw new Error(`${payload?.error || `WhatsApp gateway returned ${response.status}`}${suffix}`)
   }
   return payload as T
@@ -288,6 +308,11 @@ async function gatewayRequest<T>(pathname: string, init: RequestInit = {}): Prom
 
 async function refreshGatewaySnapshot(): Promise<GatewaySnapshot | null> {
   const now = Date.now()
+  if (now < gatewayCooldownUntil) {
+    gatewayError = gatewayCooldownMessage || `WhatsApp gateway rate limited; retry in ${Math.ceil((gatewayCooldownUntil - now) / 1000)}s`
+    gatewaySnapshotAt = now
+    return gatewaySnapshot
+  }
   if (gatewaySnapshot && gatewaySnapshotAt && now - gatewaySnapshotAt < GATEWAY_STATUS_CACHE_TTL_MS) return gatewaySnapshot
   if (gatewaySnapshotPromise) return gatewaySnapshotPromise
   gatewaySnapshotPromise = (async () => {
@@ -774,6 +799,15 @@ let lastBlockedLog: Date | null = null
  */
 export function deliveryBlockReason(): { ready: boolean; status: string; enabled: boolean; reason: string | null } {
   const enabled = whatsappAvailable
+  if (whatsappGatewayConfigured && Date.now() < gatewayCooldownUntil) {
+    const waitSeconds = Math.ceil((gatewayCooldownUntil - Date.now()) / 1000)
+    return {
+      ready: false,
+      status: 'gateway_rate_limited',
+      enabled,
+      reason: `${gatewayCooldownMessage || 'WhatsApp gateway rate limited'}; delivery will resume automatically in ${waitSeconds}s.`,
+    }
+  }
   const status = whatsappGatewayConfigured
     ? gatewaySnapshot?.status ?? (gatewayError ? 'gateway_unavailable' : 'connecting')
     : wa.status
