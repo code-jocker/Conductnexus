@@ -229,6 +229,9 @@
   .app-main .sticky.bottom-4 {
     bottom: calc(5rem + env(safe-area-inset-bottom));
   }
+  .mobile-floating-stack {
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
 }
 @media (max-width: 380px) {
   .app-main [class~="grid-cols-2"] { grid-template-columns: minmax(0, 1fr); }
