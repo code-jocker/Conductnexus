@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { BarChart3, Download, FileSpreadsheet, Filter, ShieldAlert, ShieldCheck, Users } from 'lucide-react'
+import { BarChart3, Download, FileSpreadsheet, FileText, Filter, ShieldAlert, ShieldCheck, Users } from 'lucide-react'
 import { apiError, downloadFile, get } from '../lib/api'
 import { useStructure } from '../lib/hooks'
 import { formatDate, titleCase } from '../lib/utils'
@@ -158,17 +158,32 @@ export function ReportsPage() {
     }
   }
 
+  const exportPdf = async () => {
+    const query = new URLSearchParams({ ...params, format: 'pdf' }).toString()
+    try {
+      await downloadFile(`/reports/${kind}/export?${query}`, `conductnexus-${kind}-${new Date().toISOString().slice(0, 10)}.pdf`)
+      success('Report exported as PDF')
+    } catch (err) {
+      toastError(apiError(err))
+    }
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
         eyebrow="Insight"
         title="Reports & analytics"
-        subtitle="Term, year-end, class, teacher and communication reporting with CSV export for leadership meetings and inspectors."
+        subtitle="Term, year-end, class, teacher and communication reporting with downloadable CSV and PDF exports."
         actions={
           kind !== 'ledger-integrity' ? (
-            <Button variant="secondary" icon={Download} onClick={exportCsv}>
-              Export CSV
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" icon={Download} onClick={exportCsv}>
+                Export CSV
+              </Button>
+              <Button variant="secondary" icon={FileText} onClick={exportPdf}>
+                Export PDF
+              </Button>
+            </div>
           ) : undefined
         }
       />
