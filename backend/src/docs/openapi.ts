@@ -78,7 +78,7 @@ export const openApiDocument = {
       get: { tags: ['Auth'], summary: 'Roles the public may request from the sign-in page', security: [] },
     },
     '/auth/access-request': {
-      post: { tags: ['Auth'], summary: 'Request an account; an administrator must approve it', security: [] },
+      post: { tags: ['Auth'], summary: 'Create and activate a school account immediately with standard Teacher permissions', security: [] },
     },
     '/auth/login': {
       post: {
