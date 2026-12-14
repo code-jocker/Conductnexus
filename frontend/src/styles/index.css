@@ -194,7 +194,7 @@
     border-radius: 1rem;
     min-width: 0;
   }
-  .app-main :where(input, select, textarea) {
+  .app-main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
     width: 100%;
     max-width: 100%;
     min-width: 0;
