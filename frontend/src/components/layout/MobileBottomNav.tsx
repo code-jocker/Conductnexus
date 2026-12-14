@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
   Activity,
@@ -92,6 +92,7 @@ export function MobileBottomNav() {
   const { t } = useI18n()
   const [moreOpen, setMoreOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const moreDialogRef = useRef<HTMLElement>(null)
 
   const isParent = Boolean(me?.roles.includes('PARENT') && !me?.roles.some((role) =>
     ['ADMIN', 'HEADTEACHER', 'TEACHER', 'DEPUTY_DISCIPLINE'].includes(role),
@@ -108,6 +109,44 @@ export function MobileBottomNav() {
       t(item.label).toLowerCase().includes(normalizedSearch) || item.to.toLowerCase().includes(normalizedSearch),
     )
   }, [allMoreItems, normalizedSearch, t])
+
+  useEffect(() => {
+    if (!moreOpen) return
+    const previousFocus = document.activeElement as HTMLElement | null
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMoreOpen(false)
+        return
+      }
+      if (event.key !== 'Tab') return
+      const focusable = Array.from(
+        moreDialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((element) => element.offsetParent !== null)
+      if (!focusable.length) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', onKeyDown)
+    moreDialogRef.current?.querySelector<HTMLElement>('input, button, [href]')?.focus()
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = previousOverflow
+      previousFocus?.focus()
+    }
+  }, [moreOpen])
 
   return (
     <>
@@ -164,6 +203,7 @@ export function MobileBottomNav() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="mobile-more-title"
+            ref={moreDialogRef}
             className="relative ml-auto flex h-full w-full max-w-md flex-col bg-white shadow-lift dark:bg-[#101a2c]"
           >
             <div className="flex items-center justify-between border-b border-line px-5 py-4 dark:border-[#1f2f49]">
