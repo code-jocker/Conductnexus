@@ -219,6 +219,33 @@ describe('role-based access control', () => {
       .send({ school: { countryCode: 'RW' } })
   })
 
+  it('validates international time zones and ISO currency codes', async () => {
+    const updated = await request(app)
+      .patch('/api/v1/settings')
+      .set(auth('admin@test.rw'))
+      .send({ academic: { timezone: 'Europe/Paris', currency: 'eur' } })
+    expect(updated.status).toBe(200)
+    expect(updated.body.data.academic.timezone).toBe('Europe/Paris')
+    expect(updated.body.data.academic.currency).toBe('EUR')
+
+    const invalidTimezone = await request(app)
+      .patch('/api/v1/settings')
+      .set(auth('admin@test.rw'))
+      .send({ academic: { timezone: 'Not/A_Timezone' } })
+    expect(invalidTimezone.status).toBe(422)
+
+    const invalidCurrency = await request(app)
+      .patch('/api/v1/settings')
+      .set(auth('admin@test.rw'))
+      .send({ academic: { currency: 'ZZZ' } })
+    expect(invalidCurrency.status).toBe(422)
+
+    await request(app)
+      .patch('/api/v1/settings')
+      .set(auth('admin@test.rw'))
+      .send({ academic: { timezone: 'Africa/Kigali', currency: 'RWF' } })
+  })
+
   it('denies an unrelated user the audit timeline of someone else\'s approval', async () => {
     const requester = await User.findOne({ email: 'teacher@test.rw' }).lean()
     const approval = await Approval.create({
