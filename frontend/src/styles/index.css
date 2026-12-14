@@ -228,3 +228,48 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Consistent, accessible interaction language across all school modules. */
+:where(button, a, [role="button"], [role="switch"]) {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(button, a, [role="button"]):focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.55);
+  outline-offset: 3px;
+}
+:where(button, a, [role="button"]):disabled,
+:where(button, a, [role="button"])[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+:where(button, a, [role="button"]):not(:disabled):active {
+  transform: translateY(1px);
+}
+:where(svg.lucide) {
+  flex-shrink: 0;
+}
+.surface,
+.surface-muted {
+  min-width: 0;
+}
+@media (max-width: 767px) {
+  /* Comfortable touch targets without enlarging compact icon-only controls. */
+  .app-main :where(button:not([aria-label]), a[role="button]) {
+    min-height: 2.75rem;
+  }
+  .app-main :where(input, select, textarea) {
+    scroll-margin-bottom: 7rem;
+  }
+  .app-main :where(.surface, .surface-muted) {
+    overflow-wrap: anywhere;
+  }
+  nav[aria-label="Mobile navigation"] a,
+  nav[aria-label="Mobile navigation"] button {
+    min-height: 3.5rem;
+  }
+}
+@media (forced-colors: active) {
+  :where(button, a, [role="button"]):focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
