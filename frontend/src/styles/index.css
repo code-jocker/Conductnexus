@@ -254,7 +254,7 @@
 }
 @media (max-width: 767px) {
   /* Comfortable touch targets without enlarging compact icon-only controls. */
-  .app-main :where(button:not([aria-label]), a[role="button]) {
+  .app-main :where(button:not([aria-label]), a[role="button"]) {
     min-height: 2.75rem;
   }
   .app-main :where(input, select, textarea) {
