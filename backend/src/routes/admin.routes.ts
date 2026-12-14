@@ -26,6 +26,7 @@ const settingsPatchSchema = z
         email: z.string().trim().email().optional().or(z.literal('')),
         website: z.string().trim().max(160).optional(),
         logoUrl: z.string().trim().max(500).optional(),
+        countryCode: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).optional(),
       })
       .optional(),
     academic: z

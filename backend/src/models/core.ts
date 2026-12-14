@@ -375,6 +375,7 @@ export interface ISettings extends Document {
     email: string
     website: string
     logoUrl: string
+    countryCode: string
   }
   academic: { startingMarks: number; timezone: string; language: 'en' | 'rw'; currency: string }
   discipline: {
@@ -435,6 +436,7 @@ const settingsSchema = new Schema<ISettings>(
       email: { type: String, default: '' },
       website: { type: String, default: '' },
       logoUrl: { type: String, default: '' },
+      countryCode: { type: String, uppercase: true, trim: true, default: 'RW' },
     },
     academic: {
       startingMarks: { type: Number, default: 40 },

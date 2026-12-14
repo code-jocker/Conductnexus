@@ -114,13 +114,33 @@ export function SettingsPage() {
                 <Input value={form.school.address} onChange={(e) => setForm({ ...form, school: { ...form.school, address: e.target.value } })} />
               </Field>
               <Field label="Phone">
-                <Input value={form.school.phone} onChange={(e) => setForm({ ...form, school: { ...form.school, phone: e.target.value } })} placeholder="+250 …" />
+                <Input value={form.school.phone} onChange={(e) => setForm({ ...form, school: { ...form.school, phone: e.target.value } })} placeholder="Include international calling code" />
               </Field>
               <Field label="Email">
                 <Input type="email" value={form.school.email} onChange={(e) => setForm({ ...form, school: { ...form.school, email: e.target.value } })} />
               </Field>
               <Field label="Website">
                 <Input value={form.school.website} onChange={(e) => setForm({ ...form, school: { ...form.school, website: e.target.value } })} />
+              </Field>
+              <Field label="Country / region" hint="ISO country setting for school identity and future regional defaults.">
+                <Select
+                  value={form.school.countryCode || 'RW'}
+                  onChange={(e) => setForm({ ...form, school: { ...form.school, countryCode: e.target.value } })}
+                >
+                  <option value="RW">Rwanda</option>
+                  <option value="KE">Kenya</option>
+                  <option value="UG">Uganda</option>
+                  <option value="TZ">Tanzania</option>
+                  <option value="BI">Burundi</option>
+                  <option value="CD">Democratic Republic of the Congo</option>
+                  <option value="ZA">South Africa</option>
+                  <option value="NG">Nigeria</option>
+                  <option value="GH">Ghana</option>
+                  <option value="GB">United Kingdom</option>
+                  <option value="US">United States</option>
+                  <option value="CA">Canada</option>
+                  <option value="IN">India</option>
+                </Select>
               </Field>
               <Field label="Logo URL" className="sm:col-span-2" hint="A square PNG or SVG hosted on the school website.">
                 <Input value={form.school.logoUrl} onChange={(e) => setForm({ ...form, school: { ...form.school, logoUrl: e.target.value } })} />

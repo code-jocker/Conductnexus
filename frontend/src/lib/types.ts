@@ -322,7 +322,7 @@ export type ParentRecord = {
 }
 
 export type Settings = {
-  school: { name: string; shortName: string; motto: string; address: string; phone: string; email: string; website: string; logoUrl: string }
+  school: { name: string; shortName: string; motto: string; address: string; phone: string; email: string; website: string; logoUrl: string; countryCode: string }
   academic: { startingMarks: number; timezone: string; language: 'en' | 'rw'; currency: string }
   discipline: { requireReview: boolean; autoApproveSeverities: string[]; highImpactDeduction: number; maxBackdatingDays: number }
   risk: { thresholds: { green: number; yellow: number; orange: number }; seriousRecentDays: number; repeatOffenceThreshold: number }
