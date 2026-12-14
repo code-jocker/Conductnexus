@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 export type Language = 'en' | 'rw' | 'fr'
 
@@ -651,11 +651,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   })
   const [hasLanguagePreference, setHasLanguagePreference] = useState(() => localStorage.getItem('cn_language') !== null)
 
-  const setLanguage = (next: Language) => {
+  const setLanguage = useCallback((next: Language) => {
     localStorage.setItem('cn_language', next)
     setHasLanguagePreference(true)
     setLanguageState(next)
-  }
+  }, [])
 
   useEffect(() => {
     document.documentElement.lang = language
