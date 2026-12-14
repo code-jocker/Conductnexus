@@ -122,7 +122,7 @@ const ROLE_LABELS: Record<string, string> = {
 export function AppShell() {
   const { me, has, logout } = useAuth()
   const { theme, toggle } = useTheme()
-  const { language, setLanguage, t } = useI18n()
+  const { language, setLanguage, hasLanguagePreference, t } = useI18n()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [userMenuOpen, setUserMenuOpen] = useState(false)
@@ -132,6 +132,12 @@ export function AppShell() {
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
   })
+  useEffect(() => {
+    if (!hasLanguagePreference && settings?.academic?.language) {
+      setLanguage(settings.academic.language)
+    }
+  }, [hasLanguagePreference, settings?.academic?.language, setLanguage])
+
   const schoolName = settings?.school?.name || 'ConductNexus'
   const { count } = useUnreadCount()
   const location = useLocation()
