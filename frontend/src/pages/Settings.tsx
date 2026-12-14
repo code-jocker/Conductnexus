@@ -156,7 +156,7 @@ export function SettingsPage() {
               <Field label="Starting conduct marks" hint="Default marks per learner each term (40 in the national model).">
                 <Input type="number" min={1} max={200} value={form.academic.startingMarks} onChange={(e) => setForm({ ...form, academic: { ...form.academic, startingMarks: Number(e.target.value) } })} />
               </Field>
-              <Field label="Timezone">
+              <Field label="Timezone" hint="Use an IANA time-zone ID, e.g. Africa/Kigali or Europe/Paris.">
                 <Input value={form.academic.timezone} onChange={(e) => setForm({ ...form, academic: { ...form.academic, timezone: e.target.value } })} placeholder="Africa/Kigali" />
               </Field>
               <Field label="Default language">
@@ -166,7 +166,7 @@ export function SettingsPage() {
                   <option value="fr">Français</option>
                 </Select>
               </Field>
-              <Field label="Currency">
+              <Field label="Currency" hint="Use an ISO 4217 code, e.g. RWF, EUR or USD.">
                 <Input value={form.academic.currency} onChange={(e) => setForm({ ...form, academic: { ...form.academic, currency: e.target.value } })} placeholder="RWF" />
               </Field>
             </div>

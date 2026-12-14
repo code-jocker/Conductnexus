@@ -16,6 +16,16 @@ export function initials(name?: string) {
     .join('')
 }
 
+export function safeTimeZone(value?: string): string {
+  if (!value) return 'Africa/Kigali'
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value }).format(0)
+    return value
+  } catch {
+    return 'Africa/Kigali'
+  }
+}
+
 export function formatDate(value?: string | Date | null, pattern = 'dd MMM yyyy') {
   if (!value) return '—'
   const date = typeof value === 'string' ? parseISO(value) : value
