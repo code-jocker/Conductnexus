@@ -24,13 +24,7 @@ function isValidTimeZone(value: string): boolean {
 }
 
 function isValidCurrencyCode(value: string): boolean {
-  if (!/^[A-Z]{3}$/.test(value)) return false
-  try {
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: value }).format(0)
-    return true
-  } catch {
-    return false
-  }
+  return /^[A-Z]{3}$/.test(value) && Intl.supportedValuesOf('currency').includes(value)
 }
 
 const settingsPatchSchema = z
