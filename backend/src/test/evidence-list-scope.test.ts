@@ -38,7 +38,7 @@ beforeAll(async () => {
     key: 'EVIDENCE_SCOPE_TEST', name: 'Evidence scope test', description: 'Test-only evidence visibility', isSystem: false,
   })
   await UserRole.create({ userId: viewer._id, roleId: role._id, assignedAt: new Date() })
-  await RolePermission.insertMany(['evidence.view', 'safeguarding.view'].map((permission) => ({ roleId: role._id, permission })))
+  await RolePermission.insertMany(['evidence.view', 'evidence.review', 'safeguarding.view'].map((permission) => ({ roleId: role._id, permission })))
 
   const caseDoc = await SafeguardingCase.create({
     caseNumber: 'SAFE-SCOPE-001',
@@ -100,6 +100,19 @@ describe('evidence linked-record authorization', () => {
       .get(`/api/v1/evidence/${privateEvidenceId}`)
       .set({ Authorization: `Bearer ${token}` })
     expect(res.status).toBe(403)
+  })
+
+  it('blocks access-log and review actions for inaccessible linked evidence', async () => {
+    const accessLog = await request(app)
+      .get(`/api/v1/evidence/${privateEvidenceId}/access`)
+      .set({ Authorization: `Bearer ${token}` })
+    expect(accessLog.status).toBe(403)
+
+    const review = await request(app)
+      .post(`/api/v1/evidence/${privateEvidenceId}/review`)
+      .set({ Authorization: `Bearer ${token}` })
+      .send({ status: 'reviewed', notes: 'Should not be permitted' })
+    expect(review.status).toBe(403)
   })
 
   it('does not let a linkedType filter reveal hidden safeguarding evidence', async () => {
