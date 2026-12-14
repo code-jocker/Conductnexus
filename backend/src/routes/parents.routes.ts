@@ -69,6 +69,10 @@ router.post(
     }),
   }),
   asyncHandler(async (req, res) => {
+    // Authorize the requested student before creating the parent record. This
+    // avoids leaving an orphaned parent if the caller cannot link that student.
+    if (req.body.studentId) await assertStudentAccess(req.auth!, req.body.studentId)
+
     const phone = normalizeRwandaPhone(req.body.phone)
     const parent = await Parent.create({
       ...req.body,
@@ -79,7 +83,6 @@ router.post(
       createdBy: req.auth!.userId,
     })
     if (req.body.studentId) {
-      await assertStudentAccess(req.auth!, req.body.studentId)
       await GuardianLink.updateOne(
         { studentId: req.body.studentId, parentId: parent._id },
         { $setOnInsert: { studentId: req.body.studentId, parentId: parent._id, relationship: parent.relationship, isPrimary: false } },
