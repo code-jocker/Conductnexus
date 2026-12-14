@@ -287,7 +287,7 @@ export function AppShell() {
       ) : null}
 
       <div className="lg:pl-[264px]">
-        <header className="no-print sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur dark:border-[#1f2f49] dark:bg-[#0c1524]/90">
+        <header className="mobile-safe-header no-print sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur dark:border-[#1f2f49] dark:bg-[#0c1524]/90">
           <div className="flex h-14 items-center gap-2 px-3 sm:h-16 sm:gap-3 sm:px-6">
             <button className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu">
               <Menu className="h-5 w-5" />
