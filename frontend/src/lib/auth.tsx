@@ -89,10 +89,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
 
   const refreshMe = useCallback(async () => {
-    if (!getToken()) {
-      setMe(null)
-      return
-    }
+    // Always ask the API to restore the session. If the short-lived access
+    // token is missing or expired, the API interceptor exchanges the
+    // HttpOnly refresh cookie and retries /auth/me.
     try {
       setMe(await get<Me>('/auth/me'))
     } catch {
