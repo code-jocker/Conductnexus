@@ -14,6 +14,12 @@ import { refreshCommsSettings } from '../services/communication.service.js'
 import { ledgerHealth, pendingQueueFailures, recentErrors, systemSnapshot } from '../services/monitoring.service.js'
 import { actorOf, idOf, objectId, searchRegex } from './helpers.js'
 
+function isValidCountryCode(value: string): boolean {
+  if (!/^[A-Z]{2}$/.test(value)) return false
+  const label = new Intl.DisplayNames(['en'], { type: 'region' }).of(value)
+  return Boolean(label && label !== value && label !== 'Unknown Region')
+}
+
 function isValidTimeZone(value: string): boolean {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: value }).format(0)
@@ -39,7 +45,7 @@ const settingsPatchSchema = z
         email: z.string().trim().email().optional().or(z.literal('')),
         website: z.string().trim().max(160).optional(),
         logoUrl: z.string().trim().max(500).optional(),
-        countryCode: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).optional(),
+        countryCode: z.string().trim().transform((value) => value.toUpperCase()).refine(isValidCountryCode, 'Use a valid ISO 3166-1 alpha-2 country code').optional(),
       })
       .optional(),
     academic: z
