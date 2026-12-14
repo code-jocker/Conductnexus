@@ -14,6 +14,25 @@ import { refreshCommsSettings } from '../services/communication.service.js'
 import { ledgerHealth, pendingQueueFailures, recentErrors, systemSnapshot } from '../services/monitoring.service.js'
 import { actorOf, idOf, objectId, searchRegex } from './helpers.js'
 
+function isValidTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value }).format(0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function isValidCurrencyCode(value: string): boolean {
+  if (!/^[A-Z]{3}$/.test(value)) return false
+  try {
+    new Intl.NumberFormat('en-US', { style: 'currency', currency: value }).format(0)
+    return true
+  } catch {
+    return false
+  }
+}
+
 const settingsPatchSchema = z
   .object({
     school: z
@@ -32,9 +51,9 @@ const settingsPatchSchema = z
     academic: z
       .object({
         startingMarks: z.number().int().min(1).max(200).optional(),
-        timezone: z.string().trim().max(64).optional(),
+        timezone: z.string().trim().max(64).refine(isValidTimeZone, 'Use a valid IANA time zone, such as Africa/Kigali or Europe/Paris').optional(),
         language: z.enum(['en', 'rw', 'fr']).optional(),
-        currency: z.string().trim().max(8).optional(),
+        currency: z.string().trim().transform((value) => value.toUpperCase()).refine(isValidCurrencyCode, 'Use a supported ISO 4217 currency code, such as RWF, EUR or USD').optional(),
       })
       .optional(),
     discipline: z
