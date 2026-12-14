@@ -28,7 +28,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { get } from '../lib/api'
-import type { Dashboard } from '../lib/types'
+import type { Dashboard, Settings } from '../lib/types'
 import { formatDate, titleCase } from '../lib/utils'
 import { Badge, Card, CardHeader, EmptyState, PageHeader, RiskBadge, StatCard, StatusBadge } from '../components/ui'
 import { useI18n } from '../lib/i18n'
@@ -62,11 +62,17 @@ export function DashboardPage() {
     queryKey: ['dashboard'],
     queryFn: () => get<Dashboard>('/analytics/dashboard'),
   })
+  const { data: schoolSettings } = useQuery({
+    queryKey: ['school-settings'],
+    queryFn: () => get<Settings>('/settings'),
+    staleTime: 5 * 60 * 1000,
+  })
+  const schoolTimezone = schoolSettings?.academic?.timezone || 'Africa/Kigali'
 
   const isParent = me?.roles.includes('PARENT') && !me?.roles.some((r) => ['ADMIN', 'HEADTEACHER', 'TEACHER', 'DEPUTY_DISCIPLINE'].includes(r))
   const metrics = data?.metrics
   const firstName = me?.user.name.split(' ')[0] ?? 'there'
-  const hour = new Date().getHours()
+  const hour = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: schoolTimezone }).format(new Date()))
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 
   if (isParent) {
@@ -162,7 +168,7 @@ export function DashboardPage() {
         subtitle={config.subtitle}
         actions={
           <Badge tone="slate">
-            {data ? `Updated ${new Date(data.generatedAt).toLocaleTimeString(language === 'rw' ? 'rw-RW' : language === 'fr' ? 'fr-FR' : 'en', { hour: '2-digit', minute: '2-digit' })}` : 'Loading'}
+            {data ? `Updated ${new Date(data.generatedAt).toLocaleTimeString(language === 'rw' ? 'rw-RW' : language === 'fr' ? 'fr-FR' : 'en', { hour: '2-digit', minute: '2-digit', timeZone: schoolTimezone })}` : 'Loading'}
           </Badge>
         }
       />
