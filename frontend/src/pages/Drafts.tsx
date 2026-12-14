@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { CloudOff, CloudUpload, RefreshCw, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { apiError, post } from '../lib/api'
-import { listOfflineDrafts, removeOfflineDraft, clearOfflineDrafts, type OfflineIncidentDraft } from '../lib/offline'
+import { listOfflineDrafts, removeOfflineDraft, updateOfflineDraft, clearOfflineDrafts, type OfflineIncidentDraft } from '../lib/offline'
 import { formatDateTime } from '../lib/utils'
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader, StatusBadge } from '../components/ui'
 import { useToast } from '../components/toast'
@@ -41,25 +41,44 @@ export function DraftsPage() {
     setSyncing(true)
     try {
       const response = await post<{ results: SyncResult[]; syncedAt: string }>('/sync/incidents', {
-        drafts: drafts.map((d) => ({
-          localId: d.localId,
-          studentId: d.studentIds[0],
+        // The API accepts one student per incident. Expand a group draft into
+        // independently idempotent submissions so every selected learner is synced.
+        drafts: drafts.flatMap((d) => d.studentIds.map((studentId, index) => ({
+          localId: `${d.localId}:${studentId}`,
+          studentId,
           offenceId: d.offenceId,
           description: d.description,
           occurredAt: d.occurredAt,
           location: d.location || undefined,
           safeguardingFlag: d.safeguarding || undefined,
           witnesses: d.witnesses?.length ? d.witnesses : undefined,
-          clientSubmissionId: d.clientSubmissionId,
-        })),
+          clientSubmissionId: `${d.clientSubmissionId}:${studentId}`,
+        }))),
       })
       setResults(response.results)
       const synced = response.results.filter((r) => r.status === 'synced')
-      await Promise.all(synced.map((r) => removeOfflineDraft(r.localId)))
+      const resultByLocalId = new Map(response.results.map((result) => [result.localId, result]))
+      for (const draft of drafts) {
+        const remaining = draft.studentIds
+          .map((studentId, index) => ({ studentId, index, result: resultByLocalId.get(`${draft.localId}:${studentId}`) }))
+          .filter((entry) => entry.result?.status !== 'synced')
+        if (!remaining.length) {
+          await removeOfflineDraft(draft.localId)
+        } else if (remaining.length !== draft.studentIds.length) {
+          // Keep only learners whose incident still needs attention; never discard
+          // a partially synced draft or its evidence attachments.
+          await updateOfflineDraft({
+            ...draft,
+            studentIds: remaining.map((entry) => entry.studentId),
+            studentNames: remaining.map((entry) => draft.studentNames[entry.index] ?? 'Student'),
+            studentRefs: remaining.map((entry) => draft.studentRefs[entry.index] ?? ''),
+          })
+        }
+      }
       refresh()
-      if (synced.length) success(`${synced.length} draft${synced.length === 1 ? '' : 's'} synced as incidents`)
+      if (synced.length) success(`${synced.length} incident${synced.length === 1 ? '' : 's'} synced`)
       const failed = response.results.length - synced.length
-      if (failed) toastError(`${failed} draft${failed === 1 ? '' : 's'} still need attention`)
+      if (failed) toastError(`${failed} learner incident${failed === 1 ? '' : 's'} still need attention`)
     } catch (err) {
       toastError(apiError(err))
     } finally {
@@ -104,12 +123,16 @@ export function DraftsPage() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{draft.studentNames[0]}</span>
-                      {draft.studentRefs[0] && <span className="text-xs text-slate-400">{draft.studentRefs[0]}</span>}
+                      <span className="font-medium">{draft.studentNames.length === 1 ? draft.studentNames[0] : `${draft.studentNames.length} learners`}</span>
                       <Badge tone="ochre">{draft.offenceName}</Badge>
                       {draft.safeguarding && <Badge tone="danger">Safeguarding</Badge>}
                       {result && <Badge tone={statusTone[result.status]}>{result.status === 'synced' ? `Synced ${result.reference ?? ''}` : result.status}</Badge>}
                     </div>
+                    {draft.studentNames.length > 1 && (
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                        {draft.studentNames.map((name, index) => `${name}${draft.studentRefs[index] ? ` (${draft.studentRefs[index]})` : ''}`).join(' · ')}
+                      </p>
+                    )}
                     <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-300">{draft.description}</p>
                     <p className="mt-2 text-xs text-slate-400">
                       Occurred {formatDateTime(draft.occurredAt)} · saved {formatDateTime(draft.savedAt)}
