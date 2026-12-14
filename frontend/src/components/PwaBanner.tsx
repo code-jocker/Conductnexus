@@ -7,7 +7,7 @@ export function PwaBanner() {
   const { canInstall, promptInstall, dismissInstall } = useInstallPrompt()
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[70] flex flex-col items-center gap-2 px-4 print:hidden">
+    <div className="mobile-floating-stack pointer-events-none fixed inset-x-0 bottom-4 z-[70] flex flex-col items-center gap-2 px-4 print:hidden">
       {!online ? (
         <div className="pointer-events-auto flex w-full max-w-md items-start gap-2.5 rounded-xl border border-ochre-300 bg-ochre-500/10 px-4 py-3 text-xs text-ochre-600 shadow-lift dark:border-ochre-600 dark:bg-ochre-500/15 dark:text-ochre-300">
           <CloudOff className="mt-0.5 h-4 w-4 shrink-0" />
