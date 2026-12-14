@@ -22,6 +22,7 @@ import {
   Home,
   Layers,
   LayoutDashboard,
+  Languages,
   LogOut,
   Mail,
   Menu,
@@ -275,10 +276,12 @@ export function AppShell() {
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setLanguage(language === 'en' ? 'rw' : 'en')}
-                className="hidden h-9 rounded-lg border border-line px-2.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600 hover:bg-slate-50 dark:border-[#2a3b55] dark:text-slate-300 dark:hover:bg-white/5 sm:block"
+                className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border border-line px-2 text-[11px] font-semibold uppercase tracking-wide text-slate-600 hover:bg-slate-50 dark:border-[#2a3b55] dark:text-slate-300 dark:hover:bg-white/5"
                 title="Switch language"
+                aria-label={language === 'en' ? 'Switch to Kinyarwanda' : 'Switch to English'}
               >
-                {language === 'en' ? 'EN' : 'RW'}
+                <Languages className="h-4 w-4" />
+                <span>{language === 'en' ? 'EN' : 'RW'}</span>
               </button>
               <IconButton label={theme === 'dark' ? 'Use light mode' : 'Use dark mode'} onClick={toggle}>
                 {theme === 'dark' ? <Sun className="h-4.5 w-4.5" /> : <Moon className="h-4.5 w-4.5" />}
