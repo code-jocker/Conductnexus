@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CloudOff, CloudUpload, RefreshCw, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api, apiError, post } from '../lib/api'
@@ -6,6 +6,7 @@ import { dataUrlToFile, listOfflineDrafts, removeOfflineDraft, updateOfflineDraf
 import { formatDateTime } from '../lib/utils'
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader, StatusBadge } from '../components/ui'
 import { useToast } from '../components/toast'
+import { useOnlineStatus } from '../lib/pwa'
 
 type SyncResult = { localId: string; status: 'synced' | 'conflict' | 'rejected'; incidentId?: string; reference?: string; error?: string }
 
@@ -20,6 +21,8 @@ export function DraftsPage() {
   const [drafts, setDrafts] = useState<OfflineIncidentDraft[]>([])
   const [syncing, setSyncing] = useState(false)
   const [results, setResults] = useState<SyncResult[]>([])
+  const online = useOnlineStatus()
+  const autoSyncAttempted = useRef(false)
 
   const refresh = () => {
     void listOfflineDrafts().then(setDrafts)
@@ -35,6 +38,19 @@ export function DraftsPage() {
       window.removeEventListener('storage', handler)
     }
   }, [])
+
+  // Sync once when the app opens with saved drafts or when connectivity returns.
+  // A failed attempt remains available for manual retry; do not create an automatic
+  // retry loop while the network is nominally online but the API is unavailable.
+  useEffect(() => {
+    if (!online || !drafts.length) {
+      autoSyncAttempted.current = false
+      return
+    }
+    if (syncing || autoSyncAttempted.current) return
+    autoSyncAttempted.current = true
+    void sync()
+  }, [online, drafts.length, syncing])
 
   const sync = async () => {
     if (!drafts.length) return
