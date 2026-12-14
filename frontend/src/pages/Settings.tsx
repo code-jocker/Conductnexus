@@ -160,9 +160,10 @@ export function SettingsPage() {
                 <Input value={form.academic.timezone} onChange={(e) => setForm({ ...form, academic: { ...form.academic, timezone: e.target.value } })} placeholder="Africa/Kigali" />
               </Field>
               <Field label="Default language">
-                <Select value={form.academic.language} onChange={(e) => setForm({ ...form, academic: { ...form.academic, language: e.target.value as 'en' | 'rw' } })}>
+                <Select value={form.academic.language} onChange={(e) => setForm({ ...form, academic: { ...form.academic, language: e.target.value as 'en' | 'rw' | 'fr' } })}>
                   <option value="en">English</option>
                   <option value="rw">Kinyarwanda</option>
+                  <option value="fr">Français</option>
                 </Select>
               </Field>
               <Field label="Currency">
