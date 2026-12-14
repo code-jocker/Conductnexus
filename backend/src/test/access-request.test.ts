@@ -120,8 +120,9 @@ describe('public access requests', () => {
     expect(await UserRole.exists({ userId: user!._id, roleId: teacher!._id })).toBeTruthy()
     expect(await UserRole.exists({ userId: user!._id, roleId: matron!._id })).toBeFalsy()
     const doc = await AccessRequest.findOne({ email: 'mariam-matron@test.rw' })
-    expect(doc?.status).toBe('approved')
-    expect(doc?.decisionNote).toMatch(/requires administrator verification/i)
+    expect(doc?.status).toBe('pending')
+    expect(doc?.userId?.toString()).toBe(user!._id.toString())
+    expect(doc?.decisionNote).toMatch(/awaits administrator verification/i)
   })
 
   it('answers the same way for emails that already have accounts', async () => {
