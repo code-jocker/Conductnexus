@@ -159,7 +159,7 @@ export function ReportsPage() {
   }
 
   const exportPdf = async () => {
-    const query = new URLSearchParams({ ...params, format: 'pdf' }).toString()
+    const query = new URLSearchParams([...Object.entries(params).filter(([, value]) => value) as [string, string][], ['format', 'pdf']]).toString()
     try {
       await downloadFile(`/reports/${kind}/export?${query}`, `conductnexus-${kind}-${new Date().toISOString().slice(0, 10)}.pdf`)
       success('Report exported as PDF')
