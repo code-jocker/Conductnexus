@@ -151,9 +151,34 @@
 
 
 /* Mobile-first application ergonomics shared by every routed page. */
+.app-main,
+.app-main :where(*) {
+  min-width: 0;
+}
+.app-main :where(img, video, canvas, iframe) {
+  max-width: 100%;
+}
+.app-main :where(pre, code, p, dd, dt, span) {
+  overflow-wrap: anywhere;
+}
+.app-main :where(.table-wrap, .overflow-x-auto) {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.app-main :where(table) {
+  min-width: 36rem;
+}
+.app-main :where(.recharts-responsive-container) {
+  min-width: 0 !important;
+}
 @media (max-width: 767px) {
   html, body, #root { min-height: 100%; }
+  html, body { max-width: 100%; overflow-x: clip; }
   body { overscroll-behavior-y: contain; }
+  .mobile-safe-header { padding-top: env(safe-area-inset-top); }
   .app-main {
     width: 100%;
     min-width: 0;
@@ -163,62 +188,60 @@
     padding-bottom: calc(6rem + env(safe-area-inset-bottom));
     overflow-x: clip;
   }
-  /* Keep page content inside the viewport instead of forcing desktop widths. */
   .app-main > * { min-width: 0; max-width: 100%; }
   .app-main h1 { font-size: clamp(1.35rem, 5vw, 1.75rem); line-height: 1.2; }
   .app-main h2 { font-size: clamp(1.05rem, 4vw, 1.3rem); }
-  .app-main .surface,
-  .app-main .surface-muted {
+  .app-main :where(.surface, .surface-muted) {
     border-radius: 1rem;
     min-width: 0;
   }
-  .app-main .table-wrap {
+  .app-main :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+    width: 100%;
     max-width: 100%;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    -webkit-overflow-scrolling: touch;
-    border-radius: 0.75rem;
+    min-width: 0;
+    min-height: 2.75rem;
+    font-size: 16px;
+    scroll-margin-bottom: 7rem;
   }
-  .app-main table { min-width: 36rem; }
-  .app-main input,
-  .app-main select,
-  .app-main textarea,
-  .app-main button,
-  .app-main [role="button"] { touch-action: manipulation; }
-  .app-main button,
-  .app-main a[role="button"] { min-height: 2.5rem; }
-  .app-main input,
-  .app-main select,
-  .app-main textarea { max-width: 100%; }
   .app-main textarea { min-height: 6rem; }
-  /* Responsive data grids and action toolbars used across module pages. */
-  .app-main .grid { min-width: 0; }
-  .app-main [class*="grid-cols-"] { grid-template-columns: minmax(0, 1fr); }
-  .app-main [class*="sm:grid-cols-"],
-  .app-main [class*="md:grid-cols-"],
-  .app-main [class*="lg:grid-cols-"] { grid-template-columns: minmax(0, 1fr); }
-  .app-main [class*="flex-row"] { flex-wrap: wrap; }
-  .app-main [class*="w-"] { max-width: 100%; }
-  .app-main .overflow-x-auto { max-width: 100%; }
-  /* Make modal/dialog content usable above the fixed bottom navigation. */
+  .app-main :where(button, a[role="button"], [role="button"]) {
+    touch-action: manipulation;
+  }
+  .app-main :where(button:not([aria-label]), a[role="button"]) {
+    min-height: 2.75rem;
+  }
+  .app-main :where(.flex-row) { flex-wrap: wrap; }
+  .app-main :where(.grid) { min-width: 0; }
+  /* Keep deliberate two-column summaries on normal phones, but stack them on
+     narrow devices where labels and controls would otherwise become cramped. */
+  .app-main [class~="grid-cols-2"] { min-width: 0; }
+  .app-main :where(.table-wrap, .overflow-x-auto) { border-radius: 0.75rem; }
+  /* Dialogs are rendered in a portal, so keep their sizing rules global. */
   [role="dialog"] {
     max-width: 100vw;
     max-height: 100dvh;
-    overflow-y: auto;
     overscroll-behavior: contain;
   }
-  /* Charts should shrink with their cards rather than overflow the viewport. */
-  .app-main .recharts-responsive-container { min-width: 0 !important; }
-  /* Fixed mobile navigation remains clear of iOS/Android gesture areas. */
+  /* Fixed navigation clears the iOS/Android home-indicator area. */
   nav[aria-label="Mobile navigation"] {
     padding-bottom: env(safe-area-inset-bottom);
     box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.08);
   }
   nav[aria-label="Mobile navigation"] > div { height: 4rem; }
+  .app-main .sticky.bottom-4 {
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+  .mobile-floating-stack {
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 380px) {
+  .app-main [class~="grid-cols-2"] { grid-template-columns: minmax(0, 1fr); }
+  .app-main :where(.px-5, .px-6) { padding-left: 0.875rem; padding-right: 0.875rem; }
+  .app-main :where(.gap-6) { gap: 1rem; }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
   .app-main { padding-left: 1.25rem; padding-right: 1.25rem; }
-  .app-main [class*="grid-cols-"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
