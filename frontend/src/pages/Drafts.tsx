@@ -40,24 +40,29 @@ export function DraftsPage() {
     if (!drafts.length) return
     setSyncing(true)
     try {
-      const response = await post<{ results: SyncResult[]; syncedAt: string }>('/sync/incidents', {
-        // The API accepts one student per incident. Expand a group draft into
-        // independently idempotent submissions so every selected learner is synced.
-        drafts: drafts.flatMap((d) => d.studentIds.map((studentId, index) => ({
-          localId: `${d.localId}:${studentId}`,
-          studentId,
-          offenceId: d.offenceId,
-          description: d.description,
-          occurredAt: d.occurredAt,
-          location: d.location || undefined,
-          safeguardingFlag: d.safeguarding || undefined,
-          immediateAction: d.immediateAction || undefined,
-          witnesses: d.witnesses?.length ? d.witnesses : undefined,
-          clientSubmissionId: `${d.clientSubmissionId}:${studentId}`,
-        }))),
-      })
-      setResults(response.results)
-      const resultByLocalId = new Map(response.results.map((result) => [result.localId, result]))
+      // The API limits each request to 50 incidents. Chunk expanded group drafts
+      // so a class-sized batch never fails just because it exceeds that limit.
+      const syncDrafts = drafts.flatMap((d) => d.studentIds.map((studentId) => ({
+        localId: `${d.localId}:${studentId}`,
+        studentId,
+        offenceId: d.offenceId,
+        description: d.description,
+        occurredAt: d.occurredAt,
+        location: d.location || undefined,
+        safeguardingFlag: d.safeguarding || undefined,
+        immediateAction: d.immediateAction || undefined,
+        witnesses: d.witnesses?.length ? d.witnesses : undefined,
+        clientSubmissionId: `${d.clientSubmissionId}:${studentId}`,
+      })))
+      const syncResults: SyncResult[] = []
+      for (let offset = 0; offset < syncDrafts.length; offset += 50) {
+        const response = await post<{ results: SyncResult[]; syncedAt: string }>('/sync/incidents', {
+          drafts: syncDrafts.slice(offset, offset + 50),
+        })
+        syncResults.push(...response.results)
+      }
+      setResults(syncResults)
+      const resultByLocalId = new Map(syncResults.map((result) => [result.localId, result]))
       let fullySynced = 0
       let needsAttention = 0
       for (const original of drafts) {
