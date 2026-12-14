@@ -185,7 +185,7 @@ async function evidenceVisibilityFilter(ctx: NonNullable<import('express').Reque
 
   return {
     $or: [
-      { linkedType: { $nin: ['incident', 'safeguarding', 'investigation', 'appeal'] } },
+      { linkedType: { $nin: ['incident', 'safeguarding', 'investigation', 'appeal', 'meeting'] } },
       { linkedType: 'incident', linkedId: { $in: incidentIds } },
       { linkedType: 'safeguarding', linkedId: { $in: safeguardingIds } },
       { linkedType: 'investigation', linkedId: { $in: investigationIds } },
