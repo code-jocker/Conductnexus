@@ -6,7 +6,7 @@ import { apiError, get, post } from '../lib/api'
 
 type RequestableRole = { key: string; name: string; description: string }
 
-const EMPTY = { name: '', email: '', phone: '', requestedRole: '', reason: '' }
+const EMPTY = { name: '', email: '', phone: '', requestedRole: 'TEACHER', password: '', reason: '' }
 
 export function AccessRequestDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data: roles } = useQuery({
@@ -38,6 +38,7 @@ export function AccessRequestDialog({ open, onClose }: { open: boolean; onClose:
         email: form.email,
         phone: form.phone || undefined,
         requestedRole: form.requestedRole,
+        password: form.password,
         reason: form.reason || undefined,
       })
       setSent(result.message)
@@ -52,11 +53,11 @@ export function AccessRequestDialog({ open, onClose }: { open: boolean; onClose:
     <Modal
       open={open}
       onClose={close}
-      title={sent ? 'Request sent' : 'Request an account'}
+      title={sent ? 'Account activated' : 'Create your account'}
       subtitle={
         sent
-          ? 'Your request is waiting for a school administrator to review it.'
-          : 'Tell the school who you are. An administrator approves every account before it is created.'
+          ? 'Your account is ready. You can sign in immediately.'
+          : 'Create your school account. Standard Teacher access is activated immediately; higher permissions require school verification.'
       }
       size="md"
     >
@@ -65,10 +66,10 @@ export function AccessRequestDialog({ open, onClose }: { open: boolean; onClose:
           <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
             <div className="space-y-1">
-              <p className="font-semibold">Waiting for approval</p>
+              <p className="font-semibold">Your account is active</p>
               <p>{sent}</p>
               <p className="text-xs opacity-80">
-                Once approved, your sign-in details reach you by email and, when you added a number, by WhatsApp.
+                You can sign in now using the email address and password you created. An email or WhatsApp confirmation may also be sent.
               </p>
             </div>
           </div>
@@ -98,6 +99,18 @@ export function AccessRequestDialog({ open, onClose }: { open: boolean; onClose:
               placeholder="you@school.rw"
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
+          </Field>
+
+          <Field label="Password" hint="At least 10 characters, including uppercase, lowercase and a number." required>
+            <Input
+              type="password"
+              required
+              minLength={10}
+              autoComplete="new-password"
+              placeholder="Create a strong password"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
             />
           </Field>
 
@@ -141,12 +154,11 @@ export function AccessRequestDialog({ open, onClose }: { open: boolean; onClose:
           </Field>
 
           <p className="text-[11px] text-slate-400">
-            Administrator, IT and parent accounts are created directly by the school office. Parents should ask the
-            school to link their children first.
+            Your account is activated with standard Teacher permissions. The school administrator must verify and assign any higher requested role. Administrator, IT and parent accounts remain school-managed.
           </p>
 
           <Button type="submit" className="w-full" loading={busy} icon={Send}>
-            Send request for approval
+            Create account
           </Button>
         </form>
       )}
