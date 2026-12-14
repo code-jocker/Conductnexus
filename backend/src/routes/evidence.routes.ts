@@ -236,6 +236,39 @@ router.post(
           throw ApiError.notFound('Linked incident not found')
         }
         await assertStudentAccess(req.auth!, incident.studentId)
+      } else if (linkedType === 'safeguarding') {
+        const caseDoc = await SafeguardingCase.findById(linkedId).select('reportedBy assignedTo')
+        if (!caseDoc) {
+          fs.unlinkSync(req.file.path)
+          throw ApiError.notFound('Linked safeguarding case not found')
+        }
+        assertSafeguardingAccess(req.auth!, caseDoc)
+      } else if (linkedType === 'investigation') {
+        const investigation = await Investigation.findById(linkedId).select('createdBy assignedTo')
+        if (!investigation) {
+          fs.unlinkSync(req.file.path)
+          throw ApiError.notFound('Linked investigation not found')
+        }
+        const allowed = req.auth!.roles.includes('HEADTEACHER') ||
+          (req.auth!.permissions.has('investigations.view') &&
+            (String(investigation.createdBy) === String(req.auth!.userId) || String(investigation.assignedTo ?? '') === String(req.auth!.userId)))
+        if (!allowed) {
+          fs.unlinkSync(req.file.path)
+          throw ApiError.forbidden('You are not assigned to this investigation')
+        }
+      } else if (linkedType === 'appeal') {
+        const appeal = await Appeal.findById(linkedId).select('submittedBy reviewerId')
+        if (!appeal) {
+          fs.unlinkSync(req.file.path)
+          throw ApiError.notFound('Linked appeal not found')
+        }
+        const allowed = req.auth!.roles.includes('HEADTEACHER') || req.auth!.permissions.has('appeals.decide') ||
+          (req.auth!.permissions.has('appeals.view') &&
+            (String(appeal.submittedBy) === String(req.auth!.userId) || String(appeal.reviewerId ?? '') === String(req.auth!.userId)))
+        if (!allowed) {
+          fs.unlinkSync(req.file.path)
+          throw ApiError.forbidden('You are not authorized to attach evidence to this appeal')
+        }
       }
     }
     const buffer = fs.readFileSync(req.file.path)
@@ -381,18 +414,10 @@ router.get(
   '/evidence/:id/access',
   requirePermission('evidence.review'),
   asyncHandler(async (req, res) => {
-    const evidence = await Evidence.findById(req.params.id)
-      .select('originalName classification linkedType linkedId accessLog')
-      .populate('accessLog.userId', 'name position')
-      .lean()
+    const evidence = await Evidence.findById(req.params.id).select('originalName classification linkedType linkedId accessLog')
     if (!evidence || !evidence.accessLog) throw ApiError.notFound('Evidence not found')
-    if (evidence.classification === 'restricted' && !canSeeRestricted(req.auth!)) {
-      throw ApiError.forbidden('This evidence is restricted to safeguarding-authorized staff')
-    }
-    if (evidence.linkedType === 'safeguarding' && evidence.linkedId) {
-      const caseDoc = await SafeguardingCase.findById(evidence.linkedId).select('reportedBy assignedTo')
-      if (caseDoc) assertSafeguardingAccess(req.auth!, caseDoc)
-    }
+    await assertEvidenceAccess(req.auth!, evidence, 'viewed')
+    await evidence.populate('accessLog.userId', 'name position')
     ok(res, {
       id: String(evidence._id),
       originalName: evidence.originalName,
@@ -409,9 +434,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const evidence = await Evidence.findById(req.params.id)
     if (!evidence) throw ApiError.notFound('Evidence not found')
-    if (evidence.classification === 'restricted' && !canSeeRestricted(req.auth!)) {
-      throw ApiError.forbidden('This evidence is restricted to safeguarding-authorized staff')
-    }
+    await assertEvidenceAccess(req.auth!, evidence, 'viewed')
     evidence.reviewStatus = req.body.status
     evidence.reviewedBy = req.auth!.userId
     evidence.reviewedAt = new Date()
@@ -443,9 +466,7 @@ router.delete(
     if (!req.auth!.roles.includes('HEADTEACHER') && !req.auth!.roles.includes('ADMIN')) {
       throw ApiError.forbidden('Only Headteacher or Administrator authority can delete evidence')
     }
-    if (evidence.classification === 'restricted' && !canSeeRestricted(req.auth!)) {
-      throw ApiError.forbidden('This evidence is restricted to safeguarding-authorized staff')
-    }
+    await assertEvidenceAccess(req.auth!, evidence, 'viewed')
     if (fs.existsSync(evidence.storagePath)) fs.unlinkSync(evidence.storagePath)
     evidence.deletedAt = new Date()
     evidence.deletedBy = req.auth!.userId
