@@ -15,6 +15,12 @@ const draftSchema = z.object({
   occurredAt: z.string().trim().min(4),
   location: z.string().trim().max(160).default(''),
   safeguardingFlag: z.boolean().optional(),
+  immediateAction: z.string().trim().max(2000).optional(),
+  witnesses: z.array(z.object({
+    name: z.string().trim().min(1).max(120),
+    contact: z.string().trim().max(60).optional(),
+    statement: z.string().trim().max(2000).optional(),
+  })).max(20).optional(),
   clientSubmissionId: z.string().trim().min(4).max(120),
 })
 
@@ -52,6 +58,8 @@ syncRouter.post(
             occurredAt: draft.occurredAt,
             location: draft.location,
             safeguardingFlag: draft.safeguardingFlag,
+            immediateAction: draft.immediateAction,
+            witnesses: draft.witnesses,
             clientSubmissionId: draft.clientSubmissionId,
           },
           req,
