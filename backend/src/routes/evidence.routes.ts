@@ -176,7 +176,7 @@ async function evidenceVisibilityFilter(ctx: NonNullable<import('express').Reque
       : ctx.permissions.has('appeals.view')
         ? Appeal.distinct('_id', { $or: [{ submittedBy: ctx.userId }, { reviewerId: ctx.userId }] })
         : Promise.resolve([]),
-    headteacher || ctx.permissions.has('meetings.notes.view')
+    headteacher || (ctx.permissions.has('meetings.view') && ctx.permissions.has('meetings.notes.view'))
       ? Meeting.distinct('_id', {})
       : ctx.permissions.has('meetings.view')
         ? Meeting.distinct('_id', { $or: [{ confidentiality: { $ne: 'restricted' } }, { createdBy: ctx.userId }, { 'participants.userId': ctx.userId }] })
