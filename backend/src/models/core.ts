@@ -377,7 +377,7 @@ export interface ISettings extends Document {
     logoUrl: string
     countryCode: string
   }
-  academic: { startingMarks: number; timezone: string; language: 'en' | 'rw'; currency: string }
+  academic: { startingMarks: number; timezone: string; language: 'en' | 'rw' | 'fr'; currency: string }
   discipline: {
     requireReview: boolean
     autoApproveSeverities: string[]
@@ -441,7 +441,7 @@ const settingsSchema = new Schema<ISettings>(
     academic: {
       startingMarks: { type: Number, default: 40 },
       timezone: { type: String, default: 'Africa/Kigali' },
-      language: { type: String, enum: ['en', 'rw'], default: 'en' },
+      language: { type: String, enum: ['en', 'rw', 'fr'], default: 'en' },
       currency: { type: String, default: 'RWF' },
     },
     discipline: {

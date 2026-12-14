@@ -270,18 +270,18 @@ export function AppShell() {
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{schoolName}</p>
               <p className="hidden text-[11px] text-slate-500 dark:text-slate-400 sm:block">
-                {new Date().toLocaleDateString(language === 'rw' ? 'rw-RW' : 'en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: settings?.academic?.timezone || 'Africa/Kigali' })}
+                {new Date().toLocaleDateString(language === 'rw' ? 'rw-RW' : language === 'fr' ? 'fr-FR' : 'en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: settings?.academic?.timezone || 'Africa/Kigali' })}
               </p>
             </div>
             <div className="flex items-center gap-1.5">
               <button
-                onClick={() => setLanguage(language === 'en' ? 'rw' : 'en')}
+                onClick={() => setLanguage(language === 'en' ? 'rw' : language === 'rw' ? 'fr' : 'en')}
                 className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg border border-line px-2 text-[11px] font-semibold uppercase tracking-wide text-slate-600 hover:bg-slate-50 dark:border-[#2a3b55] dark:text-slate-300 dark:hover:bg-white/5"
                 title="Switch language"
-                aria-label={language === 'en' ? 'Switch to Kinyarwanda' : 'Switch to English'}
+                aria-label={`Current language ${language.toUpperCase()}. Switch to ${language === 'en' ? 'Kinyarwanda' : language === 'rw' ? 'French' : 'English'}`}
               >
                 <Languages className="h-4 w-4" />
-                <span>{language === 'en' ? 'EN' : 'RW'}</span>
+                <span>{language.toUpperCase()}</span>
               </button>
               <IconButton label={theme === 'dark' ? 'Use light mode' : 'Use dark mode'} onClick={toggle}>
                 {theme === 'dark' ? <Sun className="h-4.5 w-4.5" /> : <Moon className="h-4.5 w-4.5" />}

@@ -185,6 +185,20 @@ describe('role-based access control', () => {
     const res = await request(app).patch('/api/v1/settings').set(auth('teacher@test.rw')).send({ school: { name: 'Hijacked' } })
     expect(res.status).toBe(403)
   })
+  it('allows administrators to configure French as the school default language', async () => {
+    const updated = await request(app)
+      .patch('/api/v1/settings')
+      .set(auth('admin@test.rw'))
+      .send({ academic: { language: 'fr' } })
+    expect(updated.status).toBe(200)
+    expect(updated.body.data.academic.language).toBe('fr')
+
+    await request(app)
+      .patch('/api/v1/settings')
+      .set(auth('admin@test.rw'))
+      .send({ academic: { language: 'en' } })
+  })
+
   it('allows administrators to configure a valid ISO school country code', async () => {
     const updated = await request(app)
       .patch('/api/v1/settings')

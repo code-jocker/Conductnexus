@@ -56,7 +56,7 @@ function extraNumber(block: Record<string, unknown>, key: string, field: string)
 
 export function DashboardPage() {
   const { me } = useAuth()
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   const navigate = useNavigate()
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard'],
@@ -162,7 +162,7 @@ export function DashboardPage() {
         subtitle={config.subtitle}
         actions={
           <Badge tone="slate">
-            {data ? `Updated ${new Date(data.generatedAt).toLocaleTimeString('en-RW', { hour: '2-digit', minute: '2-digit' })}` : 'Loading'}
+            {data ? `Updated ${new Date(data.generatedAt).toLocaleTimeString(language === 'rw' ? 'rw-RW' : language === 'fr' ? 'fr-FR' : 'en', { hour: '2-digit', minute: '2-digit' })}` : 'Loading'}
           </Badge>
         }
       />

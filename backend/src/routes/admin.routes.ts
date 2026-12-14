@@ -33,7 +33,7 @@ const settingsPatchSchema = z
       .object({
         startingMarks: z.number().int().min(1).max(200).optional(),
         timezone: z.string().trim().max(64).optional(),
-        language: z.enum(['en', 'rw']).optional(),
+        language: z.enum(['en', 'rw', 'fr']).optional(),
         currency: z.string().trim().max(8).optional(),
       })
       .optional(),
