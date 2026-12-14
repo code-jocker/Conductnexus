@@ -114,6 +114,7 @@ router.get(
   requirePermission('risk.escalate'),
   asyncHandler(async (req, res) => {
     const visibility = await visibleStudentQuery(req.auth!)
+    const visibleStudentIds = await Student.distinct('_id', visibility)
     const [students, pendingFollowUps] = await Promise.all([
       Student.find({ ...visibility, status: 'active', riskLevel: { $in: ['orange', 'red'] } })
         .sort({ currentBalance: 1 })
@@ -121,7 +122,11 @@ router.get(
         .populate('classId', 'name')
         .populate('dormitoryId', 'name')
         .lean(),
-      FollowUp.find({ status: { $in: ['pending', 'overdue'] }, dueDate: { $lte: new Date(Date.now() + 7 * 86_400_000) } })
+      FollowUp.find({
+        studentId: { $in: visibleStudentIds },
+        status: { $in: ['pending', 'overdue'] },
+        dueDate: { $lte: new Date(Date.now() + 7 * 86_400_000) },
+      })
         .sort({ dueDate: 1 })
         .limit(50)
         .populate('studentId', 'fullName studentId currentBalance riskLevel')
@@ -141,10 +146,12 @@ router.get(
   requirePermission('interventions.view'),
   asyncHandler(async (req, res) => {
     const { page, pageSize, skip } = parsePagination(req.query)
-    const filter: Record<string, unknown> = {}
+    const visibility = await visibleStudentQuery(req.auth!)
+    const visibleStudentIds = await Student.distinct('_id', visibility)
+    const filter: Record<string, unknown> = { studentId: { $in: visibleStudentIds } }
     if (!req.auth!.permissions.has('interventions.manage')) filter.assignedTo = req.auth!.userId
     if (req.query.status) filter.status = req.query.status
-    if (req.query.studentId) filter.studentId = req.query.studentId
+    if (req.query.studentId) filter.studentId = { $in: visibleStudentIds, $eq: req.query.studentId }
     const [total, items] = await Promise.all([
       Intervention.countDocuments(filter),
       Intervention.find(filter)
@@ -235,11 +242,13 @@ router.get(
   requirePermission('followups.view'),
   asyncHandler(async (req, res) => {
     const { page, pageSize, skip } = parsePagination(req.query)
-    const filter: Record<string, unknown> = {}
+    const visibility = await visibleStudentQuery(req.auth!)
+    const visibleStudentIds = await Student.distinct('_id', visibility)
+    const filter: Record<string, unknown> = { studentId: { $in: visibleStudentIds } }
     if (!req.auth!.permissions.has('followups.manage') || req.query.mine === 'true') filter.assignedTo = req.auth!.userId
     if (req.query.status) filter.status = req.query.status
     if (req.query.type) filter.type = req.query.type
-    if (req.query.studentId) filter.studentId = req.query.studentId
+    if (req.query.studentId) filter.studentId = { $in: visibleStudentIds, $eq: req.query.studentId }
     const [total, items] = await Promise.all([
       FollowUp.countDocuments(filter),
       FollowUp.find(filter)
@@ -416,9 +425,11 @@ router.get(
   '/recognition/plans',
   requirePermission('recognition.view'),
   asyncHandler(async (req, res) => {
-    const filter: Record<string, unknown> = {}
+    const visibility = await visibleStudentQuery(req.auth!)
+    const visibleStudentIds = await Student.distinct('_id', visibility)
+    const filter: Record<string, unknown> = { studentId: { $in: visibleStudentIds } }
     if (req.query.status) filter.status = req.query.status
-    if (req.query.studentId) filter.studentId = req.query.studentId
+    if (req.query.studentId) filter.studentId = { $in: visibleStudentIds, $eq: req.query.studentId }
     ok(res, await RecognitionPlan.find(filter).sort({ createdAt: -1 }).populate('studentId', 'fullName studentId').populate('supportStaffId', 'name').lean())
   }),
 )
@@ -457,8 +468,10 @@ router.post(
 router.get(
   '/watchlist',
   requirePermission('blacklist.view'),
-  asyncHandler(async (_req, res) => {
-    const entries = await WatchlistEntry.find({ active: true }).sort({ createdAt: -1 }).populate('studentId', 'fullName studentId currentBalance riskLevel').lean()
+  asyncHandler(async (req, res) => {
+    const visibility = await visibleStudentQuery(req.auth!)
+    const visibleStudentIds = await Student.distinct('_id', visibility)
+    const entries = await WatchlistEntry.find({ active: true, studentId: { $in: visibleStudentIds } }).sort({ createdAt: -1 }).populate('studentId', 'fullName studentId currentBalance riskLevel').lean()
     ok(res, entries)
   }),
 )
@@ -493,8 +506,11 @@ router.post(
   requirePermission('blacklist.manage'),
   validate({ body: z.object({ reason: z.string().trim().max(500).optional() }) }),
   asyncHandler(async (req, res) => {
-    const entry = await WatchlistEntry.findByIdAndUpdate(req.params.id, { $set: { active: false } }, { new: true })
+    const entry = await WatchlistEntry.findById(req.params.id)
     if (!entry) throw ApiError.notFound('Watchlist entry not found')
+    await assertStudentAccess(req.auth!, entry.studentId)
+    entry.active = false
+    await entry.save()
     await writeAudit({ req, actor: req.auth, action: 'watchlist.removed', resourceType: 'WatchlistEntry', resourceId: String(entry._id), reason: req.body.reason })
     ok(res, entry)
   }),
