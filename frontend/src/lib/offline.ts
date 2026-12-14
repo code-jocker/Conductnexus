@@ -9,6 +9,9 @@ export type OfflineEvidenceFile = {
   type: string
   // Data URL (base64) so evidence survives browser restarts and IndexedDB storage.
   dataUrl: string
+  // Student IDs for which this file was uploaded successfully; used to retry
+  // partial evidence uploads without creating duplicate evidence records.
+  uploadedForStudentIds?: string[]
 }
 
 export type OfflineIncidentDraft = {
@@ -203,6 +206,22 @@ export async function saveOfflineDraft(draft: OfflineIncidentDraft): Promise<voi
     }
   }
   writeLegacy([draft, ...readLegacy().filter((d) => d.localId !== draft.localId)])
+  notify()
+}
+
+export async function updateOfflineDraft(draft: OfflineIncidentDraft): Promise<void> {
+  const db = await prepare()
+  if (db) {
+    try {
+      await run(db, 'readwrite', (store) => store.put(draft))
+      notify()
+      return
+    } catch {
+      // Fall through to the legacy store.
+    }
+  }
+  const legacy = readLegacy().filter((item) => item.localId !== draft.localId)
+  writeLegacy([draft, ...legacy])
   notify()
 }
 

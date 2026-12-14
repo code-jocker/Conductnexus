@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { CloudOff, CloudUpload, RefreshCw, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { apiError, post } from '../lib/api'
-import { listOfflineDrafts, removeOfflineDraft, clearOfflineDrafts, type OfflineIncidentDraft } from '../lib/offline'
+import { api, apiError, post } from '../lib/api'
+import { dataUrlToFile, listOfflineDrafts, removeOfflineDraft, updateOfflineDraft, clearOfflineDrafts, type OfflineIncidentDraft } from '../lib/offline'
 import { formatDateTime } from '../lib/utils'
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader, StatusBadge } from '../components/ui'
 import { useToast } from '../components/toast'
@@ -40,26 +40,97 @@ export function DraftsPage() {
     if (!drafts.length) return
     setSyncing(true)
     try {
-      const response = await post<{ results: SyncResult[]; syncedAt: string }>('/sync/incidents', {
-        drafts: drafts.map((d) => ({
-          localId: d.localId,
-          studentId: d.studentIds[0],
-          offenceId: d.offenceId,
-          description: d.description,
-          occurredAt: d.occurredAt,
-          location: d.location || undefined,
-          safeguardingFlag: d.safeguarding || undefined,
-          witnesses: d.witnesses?.length ? d.witnesses : undefined,
-          clientSubmissionId: d.clientSubmissionId,
-        })),
-      })
-      setResults(response.results)
-      const synced = response.results.filter((r) => r.status === 'synced')
-      await Promise.all(synced.map((r) => removeOfflineDraft(r.localId)))
+      // The API limits each request to 50 incidents. Chunk expanded group drafts
+      // so a class-sized batch never fails just because it exceeds that limit.
+      const syncDrafts = drafts.flatMap((d) => d.studentIds.map((studentId) => ({
+        localId: `${d.localId}:${studentId}`,
+        studentId,
+        offenceId: d.offenceId,
+        description: d.description,
+        occurredAt: d.occurredAt,
+        location: d.location || undefined,
+        safeguardingFlag: d.safeguarding || undefined,
+        immediateAction: d.immediateAction || undefined,
+        witnesses: d.witnesses?.length ? d.witnesses : undefined,
+        clientSubmissionId: `${d.clientSubmissionId}:${studentId}`,
+      })))
+      const syncResults: SyncResult[] = []
+      for (let offset = 0; offset < syncDrafts.length; offset += 50) {
+        const response = await post<{ results: SyncResult[]; syncedAt: string }>('/sync/incidents', {
+          drafts: syncDrafts.slice(offset, offset + 50),
+        })
+        syncResults.push(...response.results)
+      }
+      setResults(syncResults)
+      const resultByLocalId = new Map(syncResults.map((result) => [result.localId, result]))
+      let fullySynced = 0
+      let needsAttention = 0
+      for (const original of drafts) {
+        let working = original
+        const remainingIds: string[] = []
+        const remainingNames: string[] = []
+        const remainingRefs: string[] = []
+
+        for (let index = 0; index < original.studentIds.length; index++) {
+          const studentId = original.studentIds[index]
+          const result = resultByLocalId.get(`${original.localId}:${studentId}`)
+          let studentSynced = result?.status === 'synced' && Boolean(result.incidentId)
+
+          if (studentSynced && result?.incidentId) {
+            for (let fileIndex = 0; fileIndex < working.evidenceFiles.length; fileIndex++) {
+              const evidence = working.evidenceFiles[fileIndex]
+              if (evidence.uploadedForStudentIds?.includes(studentId)) continue
+              try {
+                const file = dataUrlToFile(evidence.dataUrl, evidence.name)
+                const form = new FormData()
+                form.append('file', file)
+                form.append('linkedType', 'incident')
+                form.append('linkedId', result.incidentId)
+                form.append('classification', 'confidential')
+                form.append('description', `Offline incident evidence: ${evidence.name}`)
+                await api.post('/evidence', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+                const updatedEvidence = [...working.evidenceFiles]
+                updatedEvidence[fileIndex] = {
+                  ...evidence,
+                  uploadedForStudentIds: [...(evidence.uploadedForStudentIds ?? []), studentId],
+                }
+                working = { ...working, evidenceFiles: updatedEvidence }
+                // Persist each successful file immediately so a later upload failure
+                // cannot cause the same evidence to be uploaded again on retry.
+                await updateOfflineDraft(working)
+              } catch (uploadError) {
+                studentSynced = false
+                toastError(`Evidence upload for ${original.studentNames[index] ?? 'student'} failed: ${apiError(uploadError)}`)
+                break
+              }
+            }
+          }
+
+          if (studentSynced) {
+            fullySynced++
+          } else {
+            needsAttention++
+            remainingIds.push(studentId)
+            remainingNames.push(original.studentNames[index] ?? 'Student')
+            remainingRefs.push(original.studentRefs[index] ?? '')
+          }
+        }
+
+        if (!remainingIds.length) {
+          await removeOfflineDraft(original.localId)
+        } else {
+          // Keep only learners whose incident or evidence still needs attention.
+          await updateOfflineDraft({
+            ...working,
+            studentIds: remainingIds,
+            studentNames: remainingNames,
+            studentRefs: remainingRefs,
+          })
+        }
+      }
       refresh()
-      if (synced.length) success(`${synced.length} draft${synced.length === 1 ? '' : 's'} synced as incidents`)
-      const failed = response.results.length - synced.length
-      if (failed) toastError(`${failed} draft${failed === 1 ? '' : 's'} still need attention`)
+      if (fullySynced) success(`${fullySynced} incident${fullySynced === 1 ? '' : 's'} and evidence synced`)
+      if (needsAttention) toastError(`${needsAttention} learner incident${needsAttention === 1 ? '' : 's'} still need attention`)
     } catch (err) {
       toastError(apiError(err))
     } finally {
@@ -98,24 +169,34 @@ export function DraftsPage() {
           </Alert>
 
           {drafts.map((draft) => {
-            const result = results.find((r) => r.localId === draft.localId)
+            const draftResults = results.filter((r) => r.localId.startsWith(`${draft.localId}:`))
             return (
               <Card key={draft.localId} className="p-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{draft.studentNames[0]}</span>
-                      {draft.studentRefs[0] && <span className="text-xs text-slate-400">{draft.studentRefs[0]}</span>}
+                      <span className="font-medium">{draft.studentNames.length === 1 ? draft.studentNames[0] : `${draft.studentNames.length} learners`}</span>
                       <Badge tone="ochre">{draft.offenceName}</Badge>
                       {draft.safeguarding && <Badge tone="danger">Safeguarding</Badge>}
-                      {result && <Badge tone={statusTone[result.status]}>{result.status === 'synced' ? `Synced ${result.reference ?? ''}` : result.status}</Badge>}
+                      {draftResults.map((result) => (
+                        <Badge key={result.localId} tone={statusTone[result.status]}>
+                          {result.reference ?? result.status}
+                        </Badge>
+                      ))}
                     </div>
+                    {draft.studentNames.length > 1 && (
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                        {draft.studentNames.map((name, index) => `${name}${draft.studentRefs[index] ? ` (${draft.studentRefs[index]})` : ''}`).join(' · ')}
+                      </p>
+                    )}
                     <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-300">{draft.description}</p>
                     <p className="mt-2 text-xs text-slate-400">
                       Occurred {formatDateTime(draft.occurredAt)} · saved {formatDateTime(draft.savedAt)}
                       {draft.location ? ` · ${draft.location}` : ''}
                     </p>
-                    {result?.error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{result.error}</p>}
+                    {draftResults.filter((result) => result.error).map((result) => (
+                      <p key={result.localId} className="mt-2 text-xs text-red-600 dark:text-red-400">{result.error}</p>
+                    ))}
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <Button size="sm" variant="ghost" icon={Trash2} onClick={() => { void removeOfflineDraft(draft.localId).then(refresh) }}>
