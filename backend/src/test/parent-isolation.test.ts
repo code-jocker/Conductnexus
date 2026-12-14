@@ -139,6 +139,21 @@ describe('parent isolation', () => {
     expect(res.status).toBe(403)
   })
 
+  it('does not create an orphan parent when the requested student does not exist', async () => {
+    const before = await Parent.countDocuments()
+    const res = await request(app)
+      .post('/api/v1/parents')
+      .set({ Authorization: `Bearer ${adminToken}` })
+      .send({
+        name: 'Orphan Prevention Guardian',
+        phone: '0788555999',
+        studentId: new mongoose.Types.ObjectId().toString(),
+      })
+
+    expect(res.status).toBe(404)
+    expect(await Parent.countDocuments()).toBe(before)
+  })
+
   it('keeps staff directories closed to a parent account', async () => {
     const directory = await request(app).get('/api/v1/students').set({ Authorization: `Bearer ${parentToken}` })
     expect(directory.status).toBe(403)
