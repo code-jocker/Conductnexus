@@ -1,3 +1,4 @@
+import { inflateRawSync } from 'node:zlib'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import request from 'supertest'
 import type { Express } from 'express'
@@ -90,10 +91,47 @@ describe('report exports', () => {
     expect(body.length).toBeGreaterThan(500)
   })
 
-  it('rejects an unsupported format', async () => {
+  it('returns a valid XLSX workbook with a frozen header row', async () => {
     const res = await request(app)
       .get('/api/v1/reports/term/export')
       .query({ format: 'xlsx' })
+      .set(auth('export-head@test.rw'))
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks: Buffer[] = []
+        res.on('data', (chunk: Buffer) => chunks.push(Buffer.from(chunk)))
+        res.on('end', () => cb(null, Buffer.concat(chunks)))
+      })
+
+    expect(res.status).toBe(200)
+    expect(res.headers['content-type']).toContain('spreadsheetml.sheet')
+    expect(res.headers['content-disposition']).toContain('.xlsx')
+    const body = res.body as Buffer
+    expect(body.readUInt32LE(0)).toBe(0x04034b50)
+
+    const files = new Map<string, string>()
+    let offset = 0
+    while (offset + 30 <= body.length && body.readUInt32LE(offset) === 0x04034b50) {
+      const compressedSize = body.readUInt32LE(offset + 18)
+      const nameLength = body.readUInt16LE(offset + 26)
+      const extraLength = body.readUInt16LE(offset + 28)
+      const nameStart = offset + 30
+      const name = body.subarray(nameStart, nameStart + nameLength).toString('utf8')
+      const dataStart = nameStart + nameLength + extraLength
+      const compressed = body.subarray(dataStart, dataStart + compressedSize)
+      files.set(name, inflateRawSync(compressed).toString('utf8'))
+      offset = dataStart + compressedSize
+    }
+
+    expect(files.has('[Content_Types].xml')).toBe(true)
+    expect(files.get('xl/workbook.xml')).toContain('name="Report"')
+    expect(files.get('xl/worksheets/sheet1.xml')).toContain('state="frozen"')
+  })
+
+  it('rejects an unsupported format', async () => {
+    const res = await request(app)
+      .get('/api/v1/reports/term/export')
+      .query({ format: 'ods' })
       .set(auth('export-head@test.rw'))
     expect(res.status).toBe(400)
   })
