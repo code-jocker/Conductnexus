@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { CloudOff, CloudUpload, RefreshCw, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { apiError, post } from '../lib/api'
-import { listOfflineDrafts, removeOfflineDraft, updateOfflineDraft, clearOfflineDrafts, type OfflineIncidentDraft } from '../lib/offline'
+import { api, apiError, post } from '../lib/api'
+import { dataUrlToFile, listOfflineDrafts, removeOfflineDraft, updateOfflineDraft, clearOfflineDrafts, type OfflineIncidentDraft } from '../lib/offline'
 import { formatDateTime } from '../lib/utils'
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader, StatusBadge } from '../components/ui'
 import { useToast } from '../components/toast'
@@ -57,29 +57,75 @@ export function DraftsPage() {
         }))),
       })
       setResults(response.results)
-      const synced = response.results.filter((r) => r.status === 'synced')
       const resultByLocalId = new Map(response.results.map((result) => [result.localId, result]))
-      for (const draft of drafts) {
-        const remaining = draft.studentIds
-          .map((studentId, index) => ({ studentId, index, result: resultByLocalId.get(`${draft.localId}:${studentId}`) }))
-          .filter((entry) => entry.result?.status !== 'synced')
-        if (!remaining.length) {
-          await removeOfflineDraft(draft.localId)
-        } else if (remaining.length !== draft.studentIds.length) {
-          // Keep only learners whose incident still needs attention; never discard
-          // a partially synced draft or its evidence attachments.
+      let fullySynced = 0
+      let needsAttention = 0
+      for (const original of drafts) {
+        let working = original
+        const remainingIds: string[] = []
+        const remainingNames: string[] = []
+        const remainingRefs: string[] = []
+
+        for (let index = 0; index < original.studentIds.length; index++) {
+          const studentId = original.studentIds[index]
+          const result = resultByLocalId.get(`${original.localId}:${studentId}`)
+          let studentSynced = result?.status === 'synced' && Boolean(result.incidentId)
+
+          if (studentSynced && result?.incidentId) {
+            for (let fileIndex = 0; fileIndex < working.evidenceFiles.length; fileIndex++) {
+              const evidence = working.evidenceFiles[fileIndex]
+              if (evidence.uploadedForStudentIds?.includes(studentId)) continue
+              try {
+                const file = dataUrlToFile(evidence.dataUrl, evidence.name)
+                const form = new FormData()
+                form.append('file', file)
+                form.append('linkedType', 'incident')
+                form.append('linkedId', result.incidentId)
+                form.append('classification', 'confidential')
+                form.append('description', `Offline incident evidence: ${evidence.name}`)
+                await api.post('/evidence', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+                const updatedEvidence = [...working.evidenceFiles]
+                updatedEvidence[fileIndex] = {
+                  ...evidence,
+                  uploadedForStudentIds: [...(evidence.uploadedForStudentIds ?? []), studentId],
+                }
+                working = { ...working, evidenceFiles: updatedEvidence }
+                // Persist each successful file immediately so a later upload failure
+                // cannot cause the same evidence to be uploaded again on retry.
+                await updateOfflineDraft(working)
+              } catch (uploadError) {
+                studentSynced = false
+                toastError(`Evidence upload for ${original.studentNames[index] ?? 'student'} failed: ${apiError(uploadError)}`)
+                break
+              }
+            }
+          }
+
+          if (studentSynced) {
+            fullySynced++
+          } else {
+            needsAttention++
+            remainingIds.push(studentId)
+            remainingNames.push(original.studentNames[index] ?? 'Student')
+            remainingRefs.push(original.studentRefs[index] ?? '')
+          }
+        }
+
+        if (!remainingIds.length) {
+          await removeOfflineDraft(original.localId)
+        } else {
+          // Keep only learners whose incident or evidence still needs attention.
           await updateOfflineDraft({
-            ...draft,
-            studentIds: remaining.map((entry) => entry.studentId),
-            studentNames: remaining.map((entry) => draft.studentNames[entry.index] ?? 'Student'),
-            studentRefs: remaining.map((entry) => draft.studentRefs[entry.index] ?? ''),
+            ...working,
+            studentIds: remainingIds,
+            studentNames: remainingNames,
+            studentRefs: remainingRefs,
           })
         }
       }
       refresh()
-      if (synced.length) success(`${synced.length} incident${synced.length === 1 ? '' : 's'} synced`)
-      const failed = response.results.length - synced.length
-      if (failed) toastError(`${failed} learner incident${failed === 1 ? '' : 's'} still need attention`)
+      if (fullySynced) success(`${fullySynced} incident${fullySynced === 1 ? '' : 's'} and evidence synced`)
+      if (needsAttention) toastError(`${needsAttention} learner incident${needsAttention === 1 ? '' : 's'} still need attention`)
     } catch (err) {
       toastError(apiError(err))
     } finally {
