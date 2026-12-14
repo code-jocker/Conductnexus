@@ -162,7 +162,7 @@ export function DashboardPage() {
         subtitle={config.subtitle}
         actions={
           <Badge tone="slate">
-            {data ? `Updated ${new Date(data.generatedAt).toLocaleTimeString('en-RW', { hour: '2-digit', minute: '2-digit' })}` : 'Loading'}
+            {data ? `Updated ${new Date(data.generatedAt).toLocaleTimeString(language === 'rw' ? 'rw-RW' : language === 'fr' ? 'fr-FR' : 'en', { hour: '2-digit', minute: '2-digit', timeZone: data?.school?.timezone || 'Africa/Kigali' })}` : 'Loading'}
           </Badge>
         }
       />
