@@ -62,12 +62,15 @@ export async function autoApproveAccessRequest(input: Input): Promise<{ message:
     phone: user.phone,
     requestedRole,
     reason: input.reason?.trim(),
-    status: 'approved',
-    reviewedAt: new Date(),
+    // The account itself is active immediately. Keep a non-Teacher role
+    // request pending so the administrator's existing review queue can grant
+    // the additional permissions after checking the person's school role.
+    status: requestedRole === 'TEACHER' ? 'approved' : 'pending',
+    reviewedAt: requestedRole === 'TEACHER' ? new Date() : undefined,
     userId: user._id,
     decisionNote: requestedRole === 'TEACHER'
       ? 'Automatically approved; standard Teacher access activated.'
-      : `Automatically activated with standard Teacher access. Requested role ${requestedRole} requires administrator verification and assignment.`,
+      : `Account automatically activated with standard Teacher access. Requested role ${requestedRole} awaits administrator verification and assignment.`,
     notifications: { email: false, whatsapp: false },
   })
 
