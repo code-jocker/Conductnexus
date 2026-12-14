@@ -9,6 +9,9 @@ export type OfflineEvidenceFile = {
   type: string
   // Data URL (base64) so evidence survives browser restarts and IndexedDB storage.
   dataUrl: string
+  // Student IDs for which this file was uploaded successfully; used to retry
+  // partial evidence uploads without creating duplicate evidence records.
+  uploadedForStudentIds?: string[]
 }
 
 export type OfflineIncidentDraft = {
