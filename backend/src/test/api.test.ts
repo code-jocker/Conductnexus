@@ -197,7 +197,7 @@ describe('role-based access control', () => {
       .patch('/api/v1/settings')
       .set(auth('admin@test.rw'))
       .send({ school: { countryCode: 'KEN' } })
-    expect(invalid.status).toBe(400)
+    expect(invalid.status).toBe(422)
 
     await request(app)
       .patch('/api/v1/settings')
