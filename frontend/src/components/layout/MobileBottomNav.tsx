@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import {
   Activity,
   ArrowUpRight,
@@ -90,7 +90,6 @@ const PARENT_MORE_ITEMS: NavItem[] = [
 export function MobileBottomNav() {
   const { me, has, logout } = useAuth()
   const { t } = useI18n()
-  const location = useLocation()
   const [moreOpen, setMoreOpen] = useState(false)
   const [search, setSearch] = useState('')
 
@@ -109,10 +108,6 @@ export function MobileBottomNav() {
       t(item.label).toLowerCase().includes(normalizedSearch) || item.to.toLowerCase().includes(normalizedSearch),
     )
   }, [allMoreItems, normalizedSearch, t])
-
-  const isActive = (to: string) => to === '/'
-    ? location.pathname === '/'
-    : location.pathname === to || location.pathname.startsWith(`${to}/`)
 
   return (
     <>
