@@ -8,12 +8,13 @@ import multer from 'multer'
 import { authenticate, requirePermission } from '../middleware/auth.js'
 import { asyncHandler, created, ok, pagedMeta, parsePagination, validate } from '../shared/http.js'
 import { ApiError } from '../shared/errors.js'
-import { Evidence, SafeguardingCase } from '../models/governance.js'
+import { Appeal, Evidence, Investigation, SafeguardingCase } from '../models/governance.js'
 import { Incident } from '../models/discipline.js'
 import { getSettings } from '../models/core.js'
 import { env } from '../config/env.js'
 import { writeAccessLog, writeAudit } from '../services/audit.service.js'
-import { assertStudentAccess, assertSafeguardingAccess } from '../services/rbac.service.js'
+import { assertStudentAccess, assertSafeguardingAccess, visibleStudentQuery } from '../services/rbac.service.js'
+import { Student } from '../models/school.js'
 import {
   assertContentMatches,
   createDownloadTicket,
@@ -114,15 +115,66 @@ async function assertEvidenceAccess(
   }
   if (evidence.linkedType === 'safeguarding' && evidence.linkedId) {
     const caseDoc = await SafeguardingCase.findById(evidence.linkedId).select('reportedBy assignedTo')
-    if (caseDoc) assertSafeguardingAccess(ctx, caseDoc)
+    if (!caseDoc) throw ApiError.notFound('Linked safeguarding case not found')
+    assertSafeguardingAccess(ctx, caseDoc)
   }
   if (evidence.linkedType === 'incident' && evidence.linkedId) {
     const incident = await Incident.findById(evidence.linkedId).select('studentId')
-    if (incident) await assertStudentAccess(ctx, incident.studentId)
+    if (!incident) throw ApiError.notFound('Linked incident not found')
+    await assertStudentAccess(ctx, incident.studentId)
+  }
+  if (evidence.linkedType === 'investigation' && evidence.linkedId) {
+    const investigation = await Investigation.findById(evidence.linkedId).select('createdBy assignedTo')
+    if (!investigation) throw ApiError.notFound('Linked investigation not found')
+    const allowed = ctx.roles.includes('HEADTEACHER') ||
+      (ctx.permissions.has('investigations.view') &&
+        (String(investigation.createdBy) === String(ctx.userId) || String(investigation.assignedTo ?? '') === String(ctx.userId)))
+    if (!allowed) throw ApiError.forbidden('You are not assigned to this investigation')
+  }
+  if (evidence.linkedType === 'appeal' && evidence.linkedId) {
+    const appeal = await Appeal.findById(evidence.linkedId).select('submittedBy reviewerId')
+    if (!appeal) throw ApiError.notFound('Linked appeal not found')
+    const allowed = ctx.roles.includes('HEADTEACHER') || ctx.permissions.has('appeals.decide') ||
+      (ctx.permissions.has('appeals.view') &&
+        (String(appeal.submittedBy) === String(ctx.userId) || String(appeal.reviewerId ?? '') === String(ctx.userId)))
+    if (!allowed) throw ApiError.forbidden('You are not authorized to access this appeal evidence')
   }
   evidence.accessLog.push({ userId: ctx.userId, at: new Date(), action })
   await evidence.save()
   await writeAccessLog({ actor: ctx, resourceType: 'Evidence', resourceId: String(evidence._id), action, classification: evidence.classification })
+}
+
+async function evidenceVisibilityFilter(ctx: NonNullable<import('express').Request['auth']>) {
+  const headteacher = ctx.roles.includes('HEADTEACHER')
+  const visibleStudentIds = await Student.distinct('_id', await visibleStudentQuery(ctx))
+  const [incidentIds, safeguardingIds, investigationIds, appealIds] = await Promise.all([
+    Incident.distinct('_id', { studentId: { $in: visibleStudentIds } }),
+    headteacher
+      ? SafeguardingCase.distinct('_id', {})
+      : ctx.permissions.has('safeguarding.view')
+        ? SafeguardingCase.distinct('_id', { $or: [{ reportedBy: ctx.userId }, { assignedTo: ctx.userId }] })
+        : Promise.resolve([]),
+    headteacher
+      ? Investigation.distinct('_id', {})
+      : ctx.permissions.has('investigations.view')
+        ? Investigation.distinct('_id', { $or: [{ createdBy: ctx.userId }, { assignedTo: ctx.userId }] })
+        : Promise.resolve([]),
+    headteacher || ctx.permissions.has('appeals.decide')
+      ? Appeal.distinct('_id', {})
+      : ctx.permissions.has('appeals.view')
+        ? Appeal.distinct('_id', { $or: [{ submittedBy: ctx.userId }, { reviewerId: ctx.userId }] })
+        : Promise.resolve([]),
+  ])
+
+  return {
+    $or: [
+      { linkedType: { $nin: ['incident', 'safeguarding', 'investigation', 'appeal'] } },
+      { linkedType: 'incident', linkedId: { $in: incidentIds } },
+      { linkedType: 'safeguarding', linkedId: { $in: safeguardingIds } },
+      { linkedType: 'investigation', linkedId: { $in: investigationIds } },
+      { linkedType: 'appeal', linkedId: { $in: appealIds } },
+    ],
+  }
 }
 
 router.get(
@@ -130,7 +182,7 @@ router.get(
   requirePermission('evidence.view'),
   asyncHandler(async (req, res) => {
     const { page, pageSize, skip } = parsePagination(req.query)
-    const filter: Record<string, unknown> = {}
+    const filter: Record<string, unknown> = { $and: [await evidenceVisibilityFilter(req.auth!)] }
     if (req.query.linkedType) filter.linkedType = req.query.linkedType
     if (req.query.linkedId) filter.linkedId = req.query.linkedId
     if (req.query.reviewStatus) filter.reviewStatus = req.query.reviewStatus
@@ -184,6 +236,39 @@ router.post(
           throw ApiError.notFound('Linked incident not found')
         }
         await assertStudentAccess(req.auth!, incident.studentId)
+      } else if (linkedType === 'safeguarding') {
+        const caseDoc = await SafeguardingCase.findById(linkedId).select('reportedBy assignedTo')
+        if (!caseDoc) {
+          fs.unlinkSync(req.file.path)
+          throw ApiError.notFound('Linked safeguarding case not found')
+        }
+        assertSafeguardingAccess(req.auth!, caseDoc)
+      } else if (linkedType === 'investigation') {
+        const investigation = await Investigation.findById(linkedId).select('createdBy assignedTo')
+        if (!investigation) {
+          fs.unlinkSync(req.file.path)
+          throw ApiError.notFound('Linked investigation not found')
+        }
+        const allowed = req.auth!.roles.includes('HEADTEACHER') ||
+          (req.auth!.permissions.has('investigations.view') &&
+            (String(investigation.createdBy) === String(req.auth!.userId) || String(investigation.assignedTo ?? '') === String(req.auth!.userId)))
+        if (!allowed) {
+          fs.unlinkSync(req.file.path)
+          throw ApiError.forbidden('You are not assigned to this investigation')
+        }
+      } else if (linkedType === 'appeal') {
+        const appeal = await Appeal.findById(linkedId).select('submittedBy reviewerId')
+        if (!appeal) {
+          fs.unlinkSync(req.file.path)
+          throw ApiError.notFound('Linked appeal not found')
+        }
+        const allowed = req.auth!.roles.includes('HEADTEACHER') || req.auth!.permissions.has('appeals.decide') ||
+          (req.auth!.permissions.has('appeals.view') &&
+            (String(appeal.submittedBy) === String(req.auth!.userId) || String(appeal.reviewerId ?? '') === String(req.auth!.userId)))
+        if (!allowed) {
+          fs.unlinkSync(req.file.path)
+          throw ApiError.forbidden('You are not authorized to attach evidence to this appeal')
+        }
       }
     }
     const buffer = fs.readFileSync(req.file.path)
@@ -329,18 +414,10 @@ router.get(
   '/evidence/:id/access',
   requirePermission('evidence.review'),
   asyncHandler(async (req, res) => {
-    const evidence = await Evidence.findById(req.params.id)
-      .select('originalName classification linkedType linkedId accessLog')
-      .populate('accessLog.userId', 'name position')
-      .lean()
+    const evidence = await Evidence.findById(req.params.id).select('originalName classification linkedType linkedId accessLog')
     if (!evidence || !evidence.accessLog) throw ApiError.notFound('Evidence not found')
-    if (evidence.classification === 'restricted' && !canSeeRestricted(req.auth!)) {
-      throw ApiError.forbidden('This evidence is restricted to safeguarding-authorized staff')
-    }
-    if (evidence.linkedType === 'safeguarding' && evidence.linkedId) {
-      const caseDoc = await SafeguardingCase.findById(evidence.linkedId).select('reportedBy assignedTo')
-      if (caseDoc) assertSafeguardingAccess(req.auth!, caseDoc)
-    }
+    await assertEvidenceAccess(req.auth!, evidence, 'viewed')
+    await evidence.populate('accessLog.userId', 'name position')
     ok(res, {
       id: String(evidence._id),
       originalName: evidence.originalName,
@@ -357,9 +434,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const evidence = await Evidence.findById(req.params.id)
     if (!evidence) throw ApiError.notFound('Evidence not found')
-    if (evidence.classification === 'restricted' && !canSeeRestricted(req.auth!)) {
-      throw ApiError.forbidden('This evidence is restricted to safeguarding-authorized staff')
-    }
+    await assertEvidenceAccess(req.auth!, evidence, 'viewed')
     evidence.reviewStatus = req.body.status
     evidence.reviewedBy = req.auth!.userId
     evidence.reviewedAt = new Date()
@@ -391,9 +466,7 @@ router.delete(
     if (!req.auth!.roles.includes('HEADTEACHER') && !req.auth!.roles.includes('ADMIN')) {
       throw ApiError.forbidden('Only Headteacher or Administrator authority can delete evidence')
     }
-    if (evidence.classification === 'restricted' && !canSeeRestricted(req.auth!)) {
-      throw ApiError.forbidden('This evidence is restricted to safeguarding-authorized staff')
-    }
+    await assertEvidenceAccess(req.auth!, evidence, 'viewed')
     if (fs.existsSync(evidence.storagePath)) fs.unlinkSync(evidence.storagePath)
     evidence.deletedAt = new Date()
     evidence.deletedBy = req.auth!.userId
