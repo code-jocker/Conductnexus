@@ -53,10 +53,10 @@ export function AccessRequestDialog({ open, onClose }: { open: boolean; onClose:
     <Modal
       open={open}
       onClose={close}
-      title={sent ? 'Account activated' : 'Create your account'}
+      title={sent ? 'Registration complete' : 'Create your account'}
       subtitle={
         sent
-          ? 'Your account is ready. You can sign in immediately.'
+          ? 'Use the information below to continue.'
           : 'Create your school account. Standard Teacher access is activated immediately; higher permissions require school verification.'
       }
       size="md"
@@ -66,10 +66,10 @@ export function AccessRequestDialog({ open, onClose }: { open: boolean; onClose:
           <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
             <div className="space-y-1">
-              <p className="font-semibold">Your account is active</p>
+              <p className="font-semibold">Registration status</p>
               <p>{sent}</p>
               <p className="text-xs opacity-80">
-                You can sign in now using the email address and password you created. An email or WhatsApp confirmation may also be sent.
+                For a new email, your account is active and you can sign in with the password you created. If you already have an account, sign in or use Forgot password.
               </p>
             </div>
           </div>
