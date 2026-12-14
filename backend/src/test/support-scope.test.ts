@@ -14,6 +14,7 @@ const PASSWORD = 'ScopedSupport2026'
 let app: Express
 let token = ''
 let hiddenWatchlistId = ''
+let hiddenStudentId = ''
 
 async function login(email: string) {
   let res = await request(app).post('/api/v1/auth/login').send({ email, password: PASSWORD })
@@ -44,6 +45,8 @@ beforeAll(async () => {
     lastName: 'Student', fullName: 'Hidden Student', gender: 'male', classId: hiddenClass._id,
     currentBalance: 20, riskLevel: 'red',
   })
+
+  hiddenStudentId = String(hiddenStudent._id)
 
   const user = await User.create({
     name: 'Scoped Support Staff', email: 'scoped-support@test.rw',
@@ -94,6 +97,14 @@ describe('student-scoped support lists', () => {
     const res = await request(app).get('/api/v1/interventions').set({ Authorization: `Bearer ${token}` })
     expect(res.status).toBe(200)
     expect(res.body.data.map((item: { title: string }) => item.title)).toEqual(['Visible intervention'])
+  })
+
+  it('does not allow a studentId filter to bypass visibility', async () => {
+    const res = await request(app)
+      .get(`/api/v1/interventions?studentId=${hiddenStudentId}`)
+      .set({ Authorization: `Bearer ${token}` })
+    expect(res.status).toBe(200)
+    expect(res.body.data).toHaveLength(0)
   })
 
   it('limits follow-ups to students in the staff member visibility scope', async () => {
