@@ -377,7 +377,7 @@ export interface ISettings extends Document {
     logoUrl: string
     countryCode: string
   }
-  academic: { startingMarks: number; timezone: string; language: 'en' | 'rw'; currency: string }
+  academic: { startingMarks: number; timezone: string; language: 'en' | 'rw' | 'fr'; currency: string }
   discipline: {
     requireReview: boolean
     autoApproveSeverities: string[]
