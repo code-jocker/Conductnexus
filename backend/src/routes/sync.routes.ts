@@ -43,9 +43,9 @@ syncRouter.post(
 
     for (const draft of input.drafts) {
       try {
-        const existing = await Incident.findOne({ clientSubmissionId: draft.clientSubmissionId }).select('incidentNumber').lean()
+        const existing = await Incident.findOne({ clientSubmissionId: draft.clientSubmissionId }).select('_id incidentNumber').lean()
         if (existing) {
-          results.push({ localId: draft.localId, status: 'synced', reference: existing.incidentNumber })
+          results.push({ localId: draft.localId, status: 'synced', incidentId: String(existing._id), reference: existing.incidentNumber })
           await SyncLog.create({ userId: actorOf(req).userId, clientId: draft.localId, action: 'incident.create', resourceType: 'Incident', status: 'synced' })
           continue
         }
