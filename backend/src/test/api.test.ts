@@ -203,7 +203,7 @@ describe('role-based access control', () => {
     const updated = await request(app)
       .patch('/api/v1/settings')
       .set(auth('admin@test.rw'))
-      .send({ school: { countryCode: 'KE' } })
+      .send({ school: { countryCode: 'ke' } })
     expect(updated.status).toBe(200)
     expect(updated.body.data.school.countryCode).toBe('KE')
 
@@ -212,6 +212,12 @@ describe('role-based access control', () => {
       .set(auth('admin@test.rw'))
       .send({ school: { countryCode: 'KEN' } })
     expect(invalid.status).toBe(422)
+
+    const unknownCountry = await request(app)
+      .patch('/api/v1/settings')
+      .set(auth('admin@test.rw'))
+      .send({ school: { countryCode: 'ZZ' } })
+    expect(unknownCountry.status).toBe(422)
 
     await request(app)
       .patch('/api/v1/settings')
