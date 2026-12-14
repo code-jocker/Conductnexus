@@ -10,6 +10,7 @@ import { asyncHandler, created, ok, pagedMeta, parsePagination, validate } from 
 import { ApiError } from '../shared/errors.js'
 import { Appeal, Evidence, Investigation, SafeguardingCase } from '../models/governance.js'
 import { Incident } from '../models/discipline.js'
+import { Meeting } from '../models/communications.js'
 import { getSettings } from '../models/core.js'
 import { env } from '../config/env.js'
 import { writeAccessLog, writeAudit } from '../services/audit.service.js'
@@ -139,6 +140,17 @@ async function assertEvidenceAccess(
         (String(appeal.submittedBy) === String(ctx.userId) || String(appeal.reviewerId ?? '') === String(ctx.userId)))
     if (!allowed) throw ApiError.forbidden('You are not authorized to access this appeal evidence')
   }
+  if (evidence.linkedType === 'meeting' && evidence.linkedId) {
+    const meeting = await Meeting.findById(evidence.linkedId).select('createdBy participants confidentiality')
+    if (!meeting) throw ApiError.notFound('Linked meeting not found')
+    const canSeeRestricted = ctx.roles.includes('HEADTEACHER') || ctx.permissions.has('meetings.notes.view')
+    const isOwnerOrParticipant = String(meeting.createdBy) === String(ctx.userId) ||
+      meeting.participants.some((participant) => String(participant.userId ?? '') === String(ctx.userId))
+    const allowed = ctx.roles.includes('HEADTEACHER') ||
+      (ctx.permissions.has('meetings.view') &&
+        (meeting.confidentiality !== 'restricted' || canSeeRestricted || isOwnerOrParticipant))
+    if (!allowed) throw ApiError.forbidden('You are not authorized to access this meeting evidence')
+  }
   evidence.accessLog.push({ userId: ctx.userId, at: new Date(), action })
   await evidence.save()
   await writeAccessLog({ actor: ctx, resourceType: 'Evidence', resourceId: String(evidence._id), action, classification: evidence.classification })
@@ -147,7 +159,7 @@ async function assertEvidenceAccess(
 async function evidenceVisibilityFilter(ctx: NonNullable<import('express').Request['auth']>) {
   const headteacher = ctx.roles.includes('HEADTEACHER')
   const visibleStudentIds = await Student.distinct('_id', await visibleStudentQuery(ctx))
-  const [incidentIds, safeguardingIds, investigationIds, appealIds] = await Promise.all([
+  const [incidentIds, safeguardingIds, investigationIds, appealIds, meetingIds] = await Promise.all([
     Incident.distinct('_id', { studentId: { $in: visibleStudentIds } }),
     headteacher
       ? SafeguardingCase.distinct('_id', {})
@@ -164,15 +176,21 @@ async function evidenceVisibilityFilter(ctx: NonNullable<import('express').Reque
       : ctx.permissions.has('appeals.view')
         ? Appeal.distinct('_id', { $or: [{ submittedBy: ctx.userId }, { reviewerId: ctx.userId }] })
         : Promise.resolve([]),
+    headteacher || (ctx.permissions.has('meetings.view') && ctx.permissions.has('meetings.notes.view'))
+      ? Meeting.distinct('_id', {})
+      : ctx.permissions.has('meetings.view')
+        ? Meeting.distinct('_id', { $or: [{ confidentiality: { $ne: 'restricted' } }, { createdBy: ctx.userId }, { 'participants.userId': ctx.userId }] })
+        : Promise.resolve([]),
   ])
 
   return {
     $or: [
-      { linkedType: { $nin: ['incident', 'safeguarding', 'investigation', 'appeal'] } },
+      { linkedType: { $nin: ['incident', 'safeguarding', 'investigation', 'appeal', 'meeting'] } },
       { linkedType: 'incident', linkedId: { $in: incidentIds } },
       { linkedType: 'safeguarding', linkedId: { $in: safeguardingIds } },
       { linkedType: 'investigation', linkedId: { $in: investigationIds } },
       { linkedType: 'appeal', linkedId: { $in: appealIds } },
+      { linkedType: 'meeting', linkedId: { $in: meetingIds } },
     ],
   }
 }
