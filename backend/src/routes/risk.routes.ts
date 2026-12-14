@@ -340,7 +340,7 @@ router.get(
     const visibility = await visibleStudentQuery(req.auth!)
     const studentIds = (await Student.find(visibility).select('_id').lean()).map((s) => s._id)
     const filter: Record<string, unknown> = { studentId: { $in: studentIds } }
-    if (req.query.studentId) filter.studentId = req.query.studentId
+    if (req.query.studentId) filter.studentId = { $in: studentIds, $eq: req.query.studentId }
     if (req.query.type) filter.type = req.query.type
     const [total, items] = await Promise.all([
       Recognition.countDocuments(filter),
