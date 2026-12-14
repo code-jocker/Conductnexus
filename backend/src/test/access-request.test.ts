@@ -40,7 +40,7 @@ async function login(email: string): Promise<string> {
 }
 
 function submit(body: Record<string, unknown>, ip = '10.20.0.1') {
-  return request(app).post('/api/v1/auth/access-request').set('X-Forwarded-For', ip).send({ password: 'StrongPass2026', ...body })
+  return request(app).post('/api/v1/auth/access-request').set('X-Forwarded-For', ip).send({ password: PASSWORD, ...body })
 }
 
 beforeAll(async () => {
@@ -94,6 +94,7 @@ describe('public access requests', () => {
     expect(await UserRole.exists({ userId: user!._id, roleId: teacherRole!._id })).toBeTruthy()
     const acknowledgement = await MailMessage.findOne({ to: 'aline@test.rw', subject: /access was approved/i })
     expect(acknowledgement).toBeTruthy()
+    expect(await login('aline@test.rw')).toBeTruthy()
   })
 
   it('does not create a duplicate account when an existing user submits again', async () => {
