@@ -29,7 +29,7 @@ import {
 import { useAuth } from '../lib/auth'
 import { get } from '../lib/api'
 import type { Dashboard, Settings } from '../lib/types'
-import { formatDate, titleCase } from '../lib/utils'
+import { formatDate, safeTimeZone, titleCase } from '../lib/utils'
 import { Badge, Card, CardHeader, EmptyState, PageHeader, RiskBadge, StatCard, StatusBadge } from '../components/ui'
 import { useI18n } from '../lib/i18n'
 import { roleDashboardFor, type StatTone, type WidgetKey } from '../lib/roleDashboards'
@@ -67,7 +67,7 @@ export function DashboardPage() {
     queryFn: () => get<Settings>('/settings'),
     staleTime: 5 * 60 * 1000,
   })
-  const schoolTimezone = schoolSettings?.academic?.timezone || 'Africa/Kigali'
+  const schoolTimezone = safeTimeZone(schoolSettings?.academic?.timezone)
 
   const isParent = me?.roles.includes('PARENT') && !me?.roles.some((r) => ['ADMIN', 'HEADTEACHER', 'TEACHER', 'DEPUTY_DISCIPLINE'].includes(r))
   const metrics = data?.metrics
