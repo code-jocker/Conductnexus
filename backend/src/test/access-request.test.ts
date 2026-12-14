@@ -71,7 +71,7 @@ describe('public access requests', () => {
     expect(keys).not.toContain('PARENT')
   })
 
-  it('accepts a request and keeps it pending', async () => {
+  it('automatically activates a new account and allows immediate login', async () => {
     const res = await submit({
       name: 'Aline Uwase',
       email: 'aline@test.rw',
@@ -87,7 +87,7 @@ describe('public access requests', () => {
     expect(doc?.requestedRole).toBe('TEACHER')
     expect(doc?.phone).toBe('+250788000111')
 
-    const user = await User.findOne({ email: 'legacy-aline@test.rw' }).select('+passwordHash')
+    const user = await User.findOne({ email: 'aline@test.rw' }).select('+passwordHash')
     expect(user?.status).toBe('active')
     expect(user?.passwordHash).toBeTruthy()
     const teacherRole = await Role.findOne({ key: 'TEACHER' })
@@ -112,7 +112,7 @@ describe('public access requests', () => {
       { name: 'Access Administrator', email: 'access-admin@test.rw', requestedRole: 'TEACHER' },
       '10.20.0.3',
     )
-    expect(res.status).toBe(202)
+    expect(res.status).toBe(200)
     expect(await AccessRequest.exists({ email: 'access-admin@test.rw' })).toBeFalsy()
   })
 
@@ -158,7 +158,7 @@ describe('access request administration', () => {
     expect(res.body.data.whatsappDelivered).toBe(false)
     expect(res.body.data.whatsappError).toMatch(/disabled/i)
 
-    const user = await User.findOne({ email: 'aline@test.rw' })
+    const user = await User.findOne({ email: 'legacy-aline@test.rw' })
     expect(user?.status).toBe('active')
     expect(user?.mustChangePassword).toBe(true)
     expect(user?.position).toBe('Matron')
@@ -177,7 +177,7 @@ describe('access request administration', () => {
   })
 
   it('refuses to review an approved request again', async () => {
-    const doc = await AccessRequest.findOne({ email: 'aline@test.rw' })
+    const doc = await AccessRequest.findOne({ email: 'legacy-aline@test.rw' })
     const res = await request(app)
       .post(`/api/v1/access-requests/${doc!._id}/approve`)
       .set({ Authorization: `Bearer ${adminToken}` })
