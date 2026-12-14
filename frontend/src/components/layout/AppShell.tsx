@@ -270,7 +270,7 @@ export function AppShell() {
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{schoolName}</p>
               <p className="hidden text-[11px] text-slate-500 dark:text-slate-400 sm:block">
-                {new Date().toLocaleDateString(settings?.academic?.language === 'rw' ? 'rw-RW' : 'en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: settings?.academic?.timezone || 'Africa/Kigali' })}
+                {new Date().toLocaleDateString(language === 'rw' ? 'rw-RW' : 'en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: settings?.academic?.timezone || 'Africa/Kigali' })}
               </p>
             </div>
             <div className="flex items-center gap-1.5">
