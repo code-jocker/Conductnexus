@@ -51,6 +51,7 @@ export function DraftsPage() {
           occurredAt: d.occurredAt,
           location: d.location || undefined,
           safeguardingFlag: d.safeguarding || undefined,
+          immediateAction: d.immediateAction || undefined,
           witnesses: d.witnesses?.length ? d.witnesses : undefined,
           clientSubmissionId: `${d.clientSubmissionId}:${studentId}`,
         }))),
