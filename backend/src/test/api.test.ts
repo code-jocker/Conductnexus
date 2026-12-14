@@ -185,6 +185,25 @@ describe('role-based access control', () => {
     const res = await request(app).patch('/api/v1/settings').set(auth('teacher@test.rw')).send({ school: { name: 'Hijacked' } })
     expect(res.status).toBe(403)
   })
+  it('allows administrators to configure a valid ISO school country code', async () => {
+    const updated = await request(app)
+      .patch('/api/v1/settings')
+      .set(auth('admin@test.rw'))
+      .send({ school: { countryCode: 'KE' } })
+    expect(updated.status).toBe(200)
+    expect(updated.body.data.school.countryCode).toBe('KE')
+
+    const invalid = await request(app)
+      .patch('/api/v1/settings')
+      .set(auth('admin@test.rw'))
+      .send({ school: { countryCode: 'KEN' } })
+    expect(invalid.status).toBe(400)
+
+    await request(app)
+      .patch('/api/v1/settings')
+      .set(auth('admin@test.rw'))
+      .send({ school: { countryCode: 'RW' } })
+  })
 
   it('denies an unrelated user the audit timeline of someone else\'s approval', async () => {
     const requester = await User.findOne({ email: 'teacher@test.rw' }).lean()
