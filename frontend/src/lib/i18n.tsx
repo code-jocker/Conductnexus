@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 export type Language = 'en' | 'rw' | 'fr'
 
@@ -638,6 +638,7 @@ const DICTIONARY: Record<string, { en: string; rw: string; fr?: string }> = {
 type I18nValue = {
   language: Language
   setLanguage: (lang: Language) => void
+  hasLanguagePreference: boolean
   t: (key: string) => string
 }
 
@@ -648,19 +649,26 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const stored = localStorage.getItem('cn_language')
     return stored === 'rw' || stored === 'fr' ? stored : 'en'
   })
+  const [hasLanguagePreference, setHasLanguagePreference] = useState(() => localStorage.getItem('cn_language') !== null)
+
+  const setLanguage = useCallback((next: Language) => {
+    localStorage.setItem('cn_language', next)
+    setHasLanguagePreference(true)
+    setLanguageState(next)
+  }, [])
 
   useEffect(() => {
-    localStorage.setItem('cn_language', language)
     document.documentElement.lang = language
   }, [language])
 
   const value = useMemo<I18nValue>(
     () => ({
       language,
-      setLanguage: setLanguageState,
+      setLanguage,
+      hasLanguagePreference,
       t: (key) => DICTIONARY[key]?.[language] ?? DICTIONARY[key]?.en ?? key,
     }),
-    [language],
+    [language, hasLanguagePreference],
   )
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
