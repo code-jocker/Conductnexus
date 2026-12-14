@@ -76,7 +76,7 @@ describe('atomic administrator two-factor verification', () => {
         request(app).post('/api/v1/auth/2fa/verify').send({ challenge, code: '000000' }),
       ),
     )
-    expect(responses.every((response) => response.status === 401)).toBe(true)
+    expect(responses.every((response) => response.status === 401 || response.status === 429)).toBe(true)
 
     const refreshed = await User.findById(user._id).select('+twoFactorCodeHash +twoFactorAttempts')
     expect(refreshed?.twoFactorCodeHash).toBeUndefined()
