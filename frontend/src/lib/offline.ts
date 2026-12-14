@@ -206,6 +206,22 @@ export async function saveOfflineDraft(draft: OfflineIncidentDraft): Promise<voi
   notify()
 }
 
+export async function updateOfflineDraft(draft: OfflineIncidentDraft): Promise<void> {
+  const db = await prepare()
+  if (db) {
+    try {
+      await run(db, 'readwrite', (store) => store.put(draft))
+      notify()
+      return
+    } catch {
+      // Fall through to the legacy store.
+    }
+  }
+  const legacy = readLegacy().filter((item) => item.localId !== draft.localId)
+  writeLegacy([draft, ...legacy])
+  notify()
+}
+
 export async function removeOfflineDraft(localId: string): Promise<void> {
   const db = await prepare()
   if (db) {
