@@ -9,7 +9,7 @@ import { ensureInitialAllocation } from '../services/ledger.service.js'
 import { seedRbac, seedSchoolDefaults } from '../services/seed.service.js'
 import { Role, Settings, TrustedDevice, User, UserRole } from '../models/core.js'
 import { AcademicYear, ClassModel, Dormitory, GuardianLink, Parent, Student, Term } from '../models/school.js'
-import { Offence, Approval } from '../models/discipline.js'
+import { Incident, Offence, Approval } from '../models/discipline.js'
 import {
   LetterTemplate,
   MessageQueue,
@@ -274,6 +274,62 @@ describe('incident workflow and conduct ledger', () => {
     expect(deduction).toBeTruthy()
     expect(deduction?.change).toBe(-2)
     expect(deduction?.newBalance).toBe(38)
+  })
+})
+
+describe('offline incident synchronization', () => {
+  it('preserves witness and immediate-action details and returns the same incident on retry', async () => {
+    const clientSubmissionId = `offline-test-${Date.now()}`
+    const draft = {
+      localId: 'offline-local-test',
+      studentId,
+      offenceId,
+      description: 'Arrived late and did not report to the duty teacher.',
+      occurredAt: new Date().toISOString(),
+      location: 'Study hall',
+      safeguardingFlag: false,
+      immediateAction: 'Student was counselled and the duty teacher was informed.',
+      witnesses: [{ name: 'Duty Teacher', statement: 'Observed the learner arrive after roll call.' }],
+      clientSubmissionId,
+    }
+
+    const first = await request(app)
+      .post('/api/v1/sync/incidents')
+      .set(auth('admin@test.rw'))
+      .send({ drafts: [draft] })
+    expect(first.status).toBe(200)
+    const result = first.body.data.results[0]
+    expect(result.status).toBe('synced')
+    expect(result.incidentId).toBeTruthy()
+
+    const saved = await Incident.findById(result.incidentId).lean()
+    expect(saved?.immediateAction).toBe(draft.immediateAction)
+    expect(saved?.witnesses[0]?.name).toBe('Duty Teacher')
+    expect(saved?.witnesses[0]?.statement).toBe(draft.witnesses[0].statement)
+
+    const retry = await request(app)
+      .post('/api/v1/sync/incidents')
+      .set(auth('admin@test.rw'))
+      .send({ drafts: [draft] })
+    expect(retry.status).toBe(200)
+    expect(retry.body.data.results[0].status).toBe('synced')
+    expect(retry.body.data.results[0].incidentId).toBe(result.incidentId)
+    expect(await Incident.countDocuments({ clientSubmissionId })).toBe(1)
+  })
+
+  it('denies parent accounts access to incident synchronization', async () => {
+    const res = await request(app)
+      .post('/api/v1/sync/incidents')
+      .set(auth('parent@test.rw'))
+      .send({ drafts: [{
+        localId: 'parent-offline-test',
+        studentId,
+        offenceId,
+        description: 'This request must not be accepted from a parent account.',
+        occurredAt: new Date().toISOString(),
+        clientSubmissionId: 'parent-offline-test-submission',
+      }] })
+    expect(res.status).toBe(403)
   })
 })
 
