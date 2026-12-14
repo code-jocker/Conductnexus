@@ -107,6 +107,23 @@ describe('public access requests', () => {
     expect(await User.countDocuments({ email: 'aline@test.rw' })).toBe(1)
   })
 
+  it('activates higher-role requests with Teacher permissions until an administrator verifies the role', async () => {
+    const res = await submit({
+      name: 'Mariam Matron',
+      email: 'mariam-matron@test.rw',
+      requestedRole: 'MATRON',
+    })
+    expect(res.status).toBe(200)
+    const user = await User.findOne({ email: 'mariam-matron@test.rw' })
+    const teacher = await Role.findOne({ key: 'TEACHER' })
+    const matron = await Role.findOne({ key: 'MATRON' })
+    expect(await UserRole.exists({ userId: user!._id, roleId: teacher!._id })).toBeTruthy()
+    expect(await UserRole.exists({ userId: user!._id, roleId: matron!._id })).toBeFalsy()
+    const doc = await AccessRequest.findOne({ email: 'mariam-matron@test.rw' })
+    expect(doc?.status).toBe('approved')
+    expect(doc?.decisionNote).toMatch(/requires administrator verification/i)
+  })
+
   it('answers the same way for emails that already have accounts', async () => {
     const res = await submit(
       { name: 'Access Administrator', email: 'access-admin@test.rw', requestedRole: 'TEACHER' },
