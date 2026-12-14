@@ -168,6 +168,16 @@ export function ReportsPage() {
     }
   }
 
+  const exportXlsx = async () => {
+    const query = new URLSearchParams([...Object.entries(params).filter(([, value]) => value) as [string, string][], ['format', 'xlsx']]).toString()
+    try {
+      await downloadFile(`/reports/${kind}/export?${query}`, `conductnexus-${kind}-${new Date().toISOString().slice(0, 10)}.xlsx`)
+      success('Report exported as Excel workbook')
+    } catch (err) {
+      toastError(apiError(err))
+    }
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -182,6 +192,9 @@ export function ReportsPage() {
               </Button>
               <Button variant="secondary" icon={FileText} onClick={exportPdf}>
                 Export PDF
+              </Button>
+              <Button variant="secondary" icon={FileSpreadsheet} onClick={exportXlsx}>
+                Export Excel
               </Button>
             </div>
           ) : undefined
