@@ -178,6 +178,7 @@
   html, body, #root { min-height: 100%; }
   html, body { max-width: 100%; overflow-x: clip; }
   body { overscroll-behavior-y: contain; }
+  .mobile-safe-header { padding-top: env(safe-area-inset-top); }
   .app-main {
     width: 100%;
     min-width: 0;
