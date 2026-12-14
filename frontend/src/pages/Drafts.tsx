@@ -39,19 +39,6 @@ export function DraftsPage() {
     }
   }, [])
 
-  // Sync once when the app opens with saved drafts or when connectivity returns.
-  // A failed attempt remains available for manual retry; do not create an automatic
-  // retry loop while the network is nominally online but the API is unavailable.
-  useEffect(() => {
-    if (!online || !drafts.length) {
-      autoSyncAttempted.current = false
-      return
-    }
-    if (syncing || autoSyncAttempted.current) return
-    autoSyncAttempted.current = true
-    void sync()
-  }, [online, drafts.length, syncing])
-
   const sync = async () => {
     if (!drafts.length) return
     setSyncing(true)
@@ -153,6 +140,19 @@ export function DraftsPage() {
       setSyncing(false)
     }
   }
+
+  // Sync once when the app opens with saved drafts or when connectivity returns.
+  // A failed attempt remains available for manual retry; do not create an automatic
+  // retry loop while the network is nominally online but the API is unavailable.
+  useEffect(() => {
+    if (!online || !drafts.length) {
+      autoSyncAttempted.current = false
+      return
+    }
+    if (syncing || autoSyncAttempted.current) return
+    autoSyncAttempted.current = true
+    void sync()
+  }, [online, drafts.length, syncing])
 
   return (
     <div className="space-y-5">
