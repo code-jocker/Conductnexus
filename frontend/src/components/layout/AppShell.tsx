@@ -262,8 +262,8 @@ export function AppShell() {
 
       <div className="lg:pl-[264px]">
         <header className="no-print sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur dark:border-[#1f2f49] dark:bg-[#0c1524]/90">
-          <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
-            <button className="hidden rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-white/5 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu">
+          <div className="flex h-14 items-center gap-2 px-3 sm:h-16 sm:gap-3 sm:px-6">
+            <button className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/5 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu">
               <Menu className="h-5 w-5" />
             </button>
             <div className="min-w-0 flex-1">
@@ -334,7 +334,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="mx-auto min-h-[calc(100vh-8rem)] w-full max-w-[1440px] px-4 pt-5 pb-24 sm:px-6 sm:py-6 lg:pb-6">
+        <main className="app-main mx-auto min-h-[calc(100vh-8rem)] w-full max-w-[1440px] px-3 pt-4 pb-24 sm:px-6 sm:py-6 lg:pb-6">
           <Outlet />
         </main>
         <div className="mx-auto w-full max-w-[1440px] pb-20 lg:pb-0">
