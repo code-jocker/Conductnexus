@@ -40,7 +40,7 @@ async function login(email: string): Promise<string> {
 }
 
 function submit(body: Record<string, unknown>, ip = '10.20.0.1') {
-  return request(app).post('/api/v1/auth/access-request').set('X-Forwarded-For', ip).send(body)
+  return request(app).post('/api/v1/auth/access-request').set('X-Forwarded-For', ip).send({ password: 'StrongPass2026', ...body })
 }
 
 beforeAll(async () => {
@@ -79,28 +79,31 @@ describe('public access requests', () => {
       requestedRole: 'TEACHER',
       reason: 'I teach Mathematics in S2.',
     })
-    expect(res.status).toBe(202)
-    expect(res.body.data.message).toMatch(/received/i)
+    expect(res.status).toBe(200)
+    expect(res.body.data.message).toMatch(/account is active/i)
 
     const doc = await AccessRequest.findOne({ email: 'aline@test.rw' })
-    expect(doc?.status).toBe('pending')
+    expect(doc?.status).toBe('approved')
     expect(doc?.requestedRole).toBe('TEACHER')
     expect(doc?.phone).toBe('+250788000111')
 
-    const acknowledgement = await MailMessage.findOne({ to: 'aline@test.rw', subject: /received your ConductNexus/i })
+    const user = await User.findOne({ email: 'legacy-aline@test.rw' }).select('+passwordHash')
+    expect(user?.status).toBe('active')
+    expect(user?.passwordHash).toBeTruthy()
+    const teacherRole = await Role.findOne({ key: 'TEACHER' })
+    expect(await UserRole.exists({ userId: user!._id, roleId: teacherRole!._id })).toBeTruthy()
+    const acknowledgement = await MailMessage.findOne({ to: 'aline@test.rw', subject: /access was approved/i })
     expect(acknowledgement).toBeTruthy()
   })
 
-  it('updates the same pending request instead of creating a duplicate', async () => {
+  it('does not create a duplicate account when an existing user submits again', async () => {
     const res = await submit(
       { name: 'Aline U.', email: 'aline@test.rw', phone: '+250788000222', requestedRole: 'MATRON', reason: 'Boarding duty' },
       '10.20.0.2',
     )
-    expect(res.status).toBe(202)
+    expect(res.status).toBe(200)
     expect(await AccessRequest.countDocuments({ email: 'aline@test.rw' })).toBe(1)
-    const doc = await AccessRequest.findOne({ email: 'aline@test.rw' })
-    expect(doc?.name).toBe('Aline U.')
-    expect(doc?.requestedRole).toBe('MATRON')
+    expect(await User.countDocuments({ email: 'aline@test.rw' })).toBe(1)
   })
 
   it('answers the same way for emails that already have accounts', async () => {
@@ -123,6 +126,7 @@ describe('public access requests', () => {
 
 describe('access request administration', () => {
   it('requires users.view to list requests', async () => {
+    await AccessRequest.create({ name: 'Pending Matron', email: 'pending-matron@test.rw', requestedRole: 'MATRON', status: 'pending' })
     const anonymous = await request(app).get('/api/v1/access-requests')
     expect(anonymous.status).toBe(401)
 
@@ -138,8 +142,8 @@ describe('access request administration', () => {
     expect(allowed.body.data[0].roleName).toBe('Matron')
   })
 
-  it('approves a request, creates the account and records notifications', async () => {
-    const doc = await AccessRequest.findOne({ email: 'aline@test.rw' })
+  it('approves a legacy pending request, creates the account and records notifications', async () => {
+    const doc = await AccessRequest.create({ name: 'Legacy Aline', email: 'legacy-aline@test.rw', phone: '+250788000333', requestedRole: 'MATRON', status: 'pending' })
     const res = await request(app)
       .post(`/api/v1/access-requests/${doc!._id}/approve`)
       .set({ Authorization: `Bearer ${adminToken}` })
@@ -147,7 +151,7 @@ describe('access request administration', () => {
 
     expect(res.status).toBe(200)
     expect(res.body.data.created).toBe(true)
-    expect(res.body.data.user.email).toBe('aline@test.rw')
+    expect(res.body.data.user.email).toBe('legacy-aline@test.rw')
     expect(res.body.data.temporaryPassword).toBeTruthy()
     expect(res.body.data.emailDelivered).toBe(false)
     expect(res.body.data.whatsappDelivered).toBe(false)
@@ -167,7 +171,7 @@ describe('access request administration', () => {
     expect(updated?.decisionNote).toBe('Welcome to boarding duty')
     expect(updated?.notifications?.whatsapp).toBe(false)
 
-    const approvalMail = await MailMessage.findOne({ to: 'aline@test.rw', subject: /access was approved/i })
+    const approvalMail = await MailMessage.findOne({ to: 'legacy-aline@test.rw', subject: /access was approved/i })
     expect(approvalMail).toBeTruthy()
   })
 
@@ -180,13 +184,8 @@ describe('access request administration', () => {
     expect(res.status).toBe(409)
   })
 
-  it('rejects a request with a note and notifies the requester', async () => {
-    const created = await submit(
-      { name: 'Bob Nkusi', email: 'bob@test.rw', requestedRole: 'LIBRARIAN', reason: 'Library support' },
-      '10.20.0.5',
-    )
-    expect(created.status).toBe(202)
-    const doc = await AccessRequest.findOne({ email: 'bob@test.rw' })
+  it('rejects a legacy pending request with a note and notifies the requester', async () => {
+    const doc = await AccessRequest.create({ name: 'Bob Nkusi', email: 'bob@test.rw', requestedRole: 'LIBRARIAN', reason: 'Library support', status: 'pending' })
 
     const res = await request(app)
       .post(`/api/v1/access-requests/${doc!._id}/reject`)
