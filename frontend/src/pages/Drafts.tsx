@@ -164,7 +164,7 @@ export function DraftsPage() {
           </Alert>
 
           {drafts.map((draft) => {
-            const result = results.find((r) => r.localId === draft.localId)
+            const draftResults = results.filter((r) => r.localId.startsWith(`${draft.localId}:`))
             return (
               <Card key={draft.localId} className="p-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -173,7 +173,11 @@ export function DraftsPage() {
                       <span className="font-medium">{draft.studentNames.length === 1 ? draft.studentNames[0] : `${draft.studentNames.length} learners`}</span>
                       <Badge tone="ochre">{draft.offenceName}</Badge>
                       {draft.safeguarding && <Badge tone="danger">Safeguarding</Badge>}
-                      {result && <Badge tone={statusTone[result.status]}>{result.status === 'synced' ? `Synced ${result.reference ?? ''}` : result.status}</Badge>}
+                      {draftResults.map((result) => (
+                        <Badge key={result.localId} tone={statusTone[result.status]}>
+                          {result.reference ?? result.status}
+                        </Badge>
+                      ))}
                     </div>
                     {draft.studentNames.length > 1 && (
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -185,7 +189,9 @@ export function DraftsPage() {
                       Occurred {formatDateTime(draft.occurredAt)} · saved {formatDateTime(draft.savedAt)}
                       {draft.location ? ` · ${draft.location}` : ''}
                     </p>
-                    {result?.error && <p className="mt-2 text-xs text-red-600 dark:text-red-400">{result.error}</p>}
+                    {draftResults.filter((result) => result.error).map((result) => (
+                      <p key={result.localId} className="mt-2 text-xs text-red-600 dark:text-red-400">{result.error}</p>
+                    ))}
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <Button size="sm" variant="ghost" icon={Trash2} onClick={() => { void removeOfflineDraft(draft.localId).then(refresh) }}>
